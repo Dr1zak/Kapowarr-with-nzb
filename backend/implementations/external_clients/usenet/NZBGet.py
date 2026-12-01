@@ -20,10 +20,10 @@ from backend.base.definitions import (BrokenClientReason, Constants,
                                       ExternalClientField as ECF)
 from backend.base.helpers import Session
 from backend.base.logging import LOGGER
-from backend.implementations.external_client_manager import (
-    BaseExternalClient, ExternalClients, synchronised)
+from backend.implementations.external_client_manager import (ExternalClients,
+                                                             synchronised)
 from backend.implementations.external_clients.usenet.common import (
-    dedicated_folder, dupe_key, fetch_nzb)
+    UsenetClient, dedicated_folder, dupe_key, fetch_nzb)
 
 MIN_VERSION = 18
 "editqueue with three parameters was introduced in v18"
@@ -61,13 +61,11 @@ def _combine_size(entry: Dict[str, Any], key: str) -> int:
         ECF.CATEGORY, ECF.PRIORITY
     )
 )
-class NZBGet(BaseExternalClient):
+class NZBGet(UsenetClient):
     def __init__(self, client_id: int) -> None:
         super().__init__(client_id)
 
         self.ssn = self._create_session(self.username, self.password)
-        self.last_update: float = 0.0
-        self.statuses: Dict[str, Union[Dict[str, Any], None]] = {}
         return
 
     # region Helpers
@@ -317,18 +315,6 @@ class NZBGet(BaseExternalClient):
         return result
 
     @synchronised
-    def get_download(self, download_id: str) -> Union[Dict[str, Any], None]:
-        if (
-            download_id not in self.statuses
-            or self.last_update + Constants.EXTERNAL_CLIENT_UPDATE_INTERVAL
-                < time()
-        ):
-            self.statuses.setdefault(download_id, None)
-            self._update_statuses()
-
-        return self.statuses[download_id]
-
-    @synchronised
     def delete_download(self, download_id: str, delete_files: bool) -> None:
         # The download is either in the queue or in the history. Deleting
         # from the queue also removes the partially downloaded files.
@@ -337,9 +323,6 @@ class NZBGet(BaseExternalClient):
         self._api('editqueue', ['HistoryFinalDelete', '', [int(download_id)]])
 
         self.statuses.pop(download_id, None)
-        return
-
-    def on_shutdown(self) -> None:
         return
 
     @classmethod

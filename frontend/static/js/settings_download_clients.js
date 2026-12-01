@@ -60,52 +60,24 @@ function createApiTokenInput(id) {
 };
 
 function createCategoryInput(id) {
-	const row = document.createElement('tr');
-	const header = document.createElement('th');
-	const label = document.createElement('label');
-	label.innerText = 'Category';
-	label.setAttribute('for', id);
-	header.appendChild(label);
-	row.appendChild(header);
-	const container = document.createElement('td');
-	const input = document.createElement('input');
-	input.type = 'text';
-	input.id = id;
-	input.placeholder = 'kapowarr';
-	container.appendChild(input);
-	const description = document.createElement('p');
-	description.innerText = "The category to add downloads to in the client. Leave empty to use 'kapowarr'.";
-	container.appendChild(description);
-	row.appendChild(container);
-	return row;
+	return createSettingRow(
+		createTextInput(id, 'kapowarr'),
+		'Category',
+		"The category to add downloads to in the client. Leave empty to use 'kapowarr'."
+	);
 };
 
 function createPriorityInput(id) {
-	const row = document.createElement('tr');
-	const header = document.createElement('th');
-	const label = document.createElement('label');
-	label.innerText = 'Priority';
-	label.setAttribute('for', id);
-	header.appendChild(label);
-	row.appendChild(header);
-	const container = document.createElement('td');
 	const select = document.createElement('select');
 	select.id = id;
 	[['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['force', 'Force']]
-	.forEach(([value, text]) => {
-		const option = document.createElement('option');
-		option.value = value;
-		option.innerText = text;
-		if (value === 'normal')
-			option.selected = true;
-		select.appendChild(option);
-	});
-	container.appendChild(select);
-	const description = document.createElement('p');
-	description.innerText = "The priority with which downloads are added to the client.";
-	container.appendChild(description);
-	row.appendChild(container);
-	return row;
+	.forEach(([value, text]) => select.appendChild(new Option(text, value)));
+	select.value = 'normal';
+	return createSettingRow(
+		select,
+		'Priority',
+		'The priority with which downloads are added to the client.'
+	);
 };
 
 function loadEditTorrent(api_key, id) {

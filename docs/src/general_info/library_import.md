@@ -21,3 +21,5 @@ Allows you to supply a specific folder in a root folder to scan, instead of all 
 ## Importing
 
 When you are happy with the proposal, you have two options: 'Import' and 'Import and Rename'. Clicking 'Import' will make Kapowarr add all the volumes and set their volume folder to the folder that the file is in. Clicking 'Import and Rename' will make Kapowarr add all the volumes and move the files into the automatically generated volume folder, after which it will rename them. If a volume is already added to the library, then clicking 'Import' will move the matched files to the volume folder. Clicking 'Import and Rename' will move the matched files to the volume folder and rename them then.
+
+The import runs in the background as the 'Library Import' task, so you can leave the page while it runs; the progress is shown with the other tasks. The data of all new volumes is fetched from ComicVine in bulk (about one API call per 100 volumes, plus one per 100 issues), so large imports don't run into the ComicVine rate limit. If the limit is reached anyway, the remaining volumes are skipped (see the log) and can be imported by running Library Import again later.

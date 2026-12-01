@@ -32,6 +32,13 @@ RELEASE_TITLES_LIMIT = 5000
 "The maximum amount of release titles to remember"
 
 PAGE_SIZE = 100
+"The maximum amount of results to request per page"
+
+CAPS_CACHE: Dict[str, Tuple[int, str]] = {}
+"""
+API URL -> (page size, comic categories) as reported by the capabilities of
+the indexer. Fetched once per indexer per run.
+"""
 
 DISCOVER_MAX_PAGES = 5
 "The maximum amount of pages to fetch during an RSS sync"
@@ -50,41 +57,88 @@ AUTH_ERROR_CODES = ("100", "101", "102")
 LIMIT_ERROR_CODES = ("429", "500", "501")
 "Newznab error codes for reaching the request/download limit"
 
-RELEASE_TITLES: "OrderedDict[str, Tuple[str, int]]" = OrderedDict()
+RELEASE_TITLES: "OrderedDict[str, str]" = OrderedDict()
 """
-Cache of NZB link -> (release title, size). Filled while searching, so that
+Cache of NZB link -> release title. Filled while searching, so that
 the download prepper knows the release title of a link without having to
 grab the NZB (which counts towards the API limit of most indexers). Only the
 most recent `RELEASE_TITLES_LIMIT` entries are kept.
 """
 
 
-def remember_release_title(link: str, title: str, size: int) -> None:
+def remember_release_title(link: str, title: str) -> None:
     """Add a release to the release title cache, removing the oldest entries
     if the cache is full.
 
     Args:
         link (str): The NZB link.
         title (str): The (cleaned) release title.
-        size (int): The size of the release.
     """
-    RELEASE_TITLES[link] = (title, size)
+    RELEASE_TITLES[link] = title
     RELEASE_TITLES.move_to_end(link)
     while len(RELEASE_TITLES) > RELEASE_TITLES_LIMIT:
         RELEASE_TITLES.popitem(last=False)
     return
 
 
-def parse_categories(categories: Union[str, None]) -> str:
+def parse_categories(
+    categories: Union[str, None],
+    detected: str = COMICS_CATEGORY
+) -> str:
     """Get the categories to search in.
 
     Args:
         categories (Union[str, None]): The categories the user set.
+        detected (str, optional): The comic categories that the indexer
+            reports in its capabilities.
+            Defaults to COMICS_CATEGORY.
 
     Returns:
-        str: The comma separated categories (default is comics).
+        str: The comma separated categories. The ones the user set, otherwise
+            the detected ones.
     """
-    return categories or COMICS_CATEGORY
+    return categories or detected or COMICS_CATEGORY
+
+
+def _parse_caps(xml: str) -> Tuple[int, str]:
+    """Get the page size and comic categories from the capabilities response
+    of an indexer (`t=caps`). Indexers can use a smaller page size than 100
+    and their own category IDs for comics.
+
+    Args:
+        xml (str): The response body.
+
+    Returns:
+        Tuple[int, str]: The page size and the comma separated comic
+            categories. Defaults (100 and 7030) for what's not reported.
+    """
+    page_size = PAGE_SIZE
+    categories: List[str] = []
+    try:
+        root = fromstring(xml)
+    except ParseError:
+        return page_size, COMICS_CATEGORY
+
+    for el in root.iter():
+        name = _local_name(el)
+        if name == 'limits':
+            try:
+                max_size = int(el.get('max', ''))
+                if max_size > 0:
+                    page_size = min(max_size, PAGE_SIZE)
+            except ValueError:
+                pass
+
+        elif name in ('category', 'subcat'):
+            cat_id = el.get('id') or ''
+            if (
+                cat_id.isdigit()
+                and 'comic' in (el.get('name') or '').lower()
+                and cat_id not in categories
+            ):
+                categories.append(cat_id)
+
+    return page_size, ','.join(categories) or COMICS_CATEGORY
 
 
 def _local_name(element: Element) -> str:
@@ -133,7 +187,7 @@ def _parse_response(
 
     Returns:
         Tuple[List[Dict[str, Any]], Union[int, None], Union[int, None]]:
-            The items (title, link, size, web_link, pub_date),
+            The items (title, link, size, pub_date),
             the offset and the total amount of results (if supplied).
     """
     try:
@@ -175,7 +229,6 @@ def _parse_response(
             'title': None,
             'link': None,
             'size': -1,
-            'web_link': None,
             'pub_date': None
         }
         for child in el:
@@ -185,9 +238,6 @@ def _parse_response(
 
             elif cname == 'link':
                 item['link'] = (child.text or '').strip()
-
-            elif cname == 'comments':
-                item['web_link'] = (child.text or '').split('#')[0].strip()
 
             elif cname == 'pubDate' and child.text:
                 try:
@@ -242,7 +292,7 @@ class NewznabIndexer(BaseIndexerClient):
         results: List[SearchResultData] = []
         for item in items:
             title = _clean_release_title(item['title'])
-            remember_release_title(item['link'], title, item['size'])
+            remember_release_title(item['link'], title)
             results.append({
                 **extract_filename_data(
                     title,
@@ -305,21 +355,67 @@ class NewznabIndexer(BaseIndexerClient):
         self._clear_error()
         return items
 
+    @staticmethod
+    async def _fetch_caps(
+        session: AsyncSession,
+        api_url: str,
+        api_key: Union[str, None]
+    ) -> Tuple[int, str]:
+        """Fetch the page size and comic categories of the indexer, and cache
+        them. Temporary server problems aren't cached, so that it's tried
+        again next time. Indexers without capabilities get the defaults.
+
+        Raises:
+            ClientError: Can't connect to the indexer.
+
+        Returns:
+            Tuple[int, str]: The page size and comma separated categories.
+        """
+        async with session.get(
+            api_url,
+            params={"t": "caps", "apikey": api_key or ''}
+        ) as response:
+            if response.status == 429 or response.status >= 500:
+                return PAGE_SIZE, COMICS_CATEGORY
+            caps = _parse_caps(await response.text())
+
+        CAPS_CACHE[api_url] = caps
+        LOGGER.debug(
+            "Capabilities of indexer %s: page size %d, comic categories %s",
+            api_url, *caps
+        )
+        return caps
+
+    async def _caps(self) -> Tuple[int, str]:
+        "Get the (cached) page size and comic categories of the indexer"
+        api_url = self._api_url(self._url)
+        if api_url in CAPS_CACHE:
+            return CAPS_CACHE[api_url]
+
+        if not self.session:
+            self.session = AsyncSession()
+
+        try:
+            return await self._fetch_caps(self.session, api_url, self._api_key)
+        except ClientError:
+            return PAGE_SIZE, COMICS_CATEGORY
+
     async def search(self, query: SearchQuery) -> QueryResult:
-        offset = (query['page'] - 1) * PAGE_SIZE
+        page_size, detected_categories = await self._caps()
+        offset = (query['page'] - 1) * page_size
         self._last_total = None
         items = await self._request({
             "t": "search",
             "q": query['query'],
-            "cat": parse_categories(self._categories),
-            "limit": PAGE_SIZE,
+            "cat": parse_categories(self._categories, detected_categories),
+            "limit": page_size,
             "offset": offset
         })
 
         if self._last_total is not None:
             next_page_available = offset + len(items) < self._last_total
         else:
-            next_page_available = len(items) >= PAGE_SIZE
+            next_page_available = len(items) >= page_size
 
         return QueryResult(
             self._format_results(items),
@@ -331,25 +427,28 @@ class NewznabIndexer(BaseIndexerClient):
         # that nothing is missed on busy days (e.g. new comic day), while a
         # quiet day only costs one API call.
         seen_until = max(last_check, LAST_DISCOVERED.get(self._id, last_check))
+        page_size, detected_categories = await self._caps()
         items: List[Dict[str, Any]] = []
         for page in range(DISCOVER_MAX_PAGES):
             self._last_total = None
             page_items = await self._request({
                 "t": "search",
-                "cat": parse_categories(self._categories),
-                "limit": PAGE_SIZE,
-                "offset": page * PAGE_SIZE
+                "cat": parse_categories(
+                    self._categories, detected_categories
+                ),
+                "limit": page_size,
+                "offset": page * page_size
             })
             items.extend(page_items)
 
             dates = [i['pub_date'] for i in page_items if i['pub_date']]
             if (
-                len(page_items) < PAGE_SIZE
+                len(page_items) < page_size
                 or not dates
                 or min(dates) <= seen_until
                 or (
                     self._last_total is not None
-                    and (page + 1) * PAGE_SIZE >= self._last_total
+                    and (page + 1) * page_size >= self._last_total
                 )
             ):
                 break
@@ -377,13 +476,20 @@ class NewznabIndexer(BaseIndexerClient):
         api_key: Union[str, None],
         categories: Union[str, None]
     ) -> None:
+        api_url = cls._api_url(url)
         async with AsyncSession() as session:
             try:
+                # Refresh the capabilities, as the settings might've changed
+                CAPS_CACHE.pop(api_url, None)
+                _, detected_categories = await cls._fetch_caps(
+                    session, api_url, api_key
+                )
+
                 response = await session.get(
-                    cls._api_url(url),
+                    api_url,
                     params={
                         "t": "search",
-                        "cat": parse_categories(categories),
+                        "cat": parse_categories(categories, detected_categories),
                         "limit": 1,
                         "apikey": api_key or '',
                         "o": "xml"

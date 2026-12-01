@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from os import listdir
-from os.path import basename, join
+from os.path import basename, exists, join
 from threading import Lock
 from time import sleep
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Tuple, Union
@@ -127,20 +127,17 @@ class DownloadHandler(metaclass=Singleton):
                     }
                 ).lastrowid
 
-            if not isinstance(download, ExternalDownload):
-                download.download_thread = Server().get_db_thread(
-                    target=self.__run_download,
-                    args=(download,),
-                    name=f'DownloadThread-{download.id}'
-                )
-
-            else:
-                # Started by `_process_queue` once there's room
-                download.download_thread = Server().get_db_thread(
-                    target=self.__run_external_download,
-                    args=(download,),
-                    name=f'ExternalDownloadThread-{download.id}'
-                )
+            # Started by `_process_queue` once there's room
+            target, name = (
+                (self.__run_external_download, 'ExternalDownloadThread')
+                if isinstance(download, ExternalDownload) else
+                (self.__run_download, 'DownloadThread')
+            )
+            download.download_thread = Server().get_db_thread(
+                target=target,
+                args=(download,),
+                name=f'{name}-{download.id}'
+            )
 
             WebSocket().emit(AddedToQueueEvent(download))
         return downloads
@@ -431,17 +428,17 @@ class DownloadHandler(metaclass=Singleton):
         try:
             download.run()
 
-        except DownloadLinkBroken:
+        except Exception as e:
+            if not isinstance(
+                e, (DownloadLinkBroken, ClientNotWorking, CredentialInvalid)
+            ):
+                LOGGER.exception('Adding download to client failed: ')
             download.state = DownloadState.FAILED_STATE
-            PostProcessor(download).perm_failed()
-            self.queue.remove(download)
-            ws.emit(RemovedFromQueueEvent(download))
-            self._process_queue()
-            return
-
-        except (ClientNotWorking, CredentialInvalid):
-            download.state = DownloadState.FAILED_STATE
-            PostProcessor(download).failed()
+            if isinstance(e, DownloadLinkBroken):
+                # The release itself is broken, so blocklist it
+                PostProcessor(download).perm_failed()
+            else:
+                PostProcessor(download).failed()
             self.queue.remove(download)
             ws.emit(RemovedFromQueueEvent(download))
             self._process_queue()
@@ -461,11 +458,37 @@ class DownloadHandler(metaclass=Singleton):
         files_copied = False
 
         while True:
-            download.update_status()
+            try:
+                download.update_status()
+
+            except (ClientNotWorking, CredentialInvalid):
+                # E.g. the client is restarting. Keep the download and retry,
+                # instead of losing track of it. Unless it's being stopped.
+                if download.state not in (
+                    DownloadState.CANCELED_STATE,
+                    DownloadState.SHUTDOWN_STATE
+                ):
+                    LOGGER.warning(
+                        'Could not get the status of download %s from %s; '
+                        'retrying',
+                        download.id, download.external_client.title
+                    )
+                    download.sleep_event.wait(
+                        timeout=Constants.EXTERNAL_CLIENT_UPDATE_INTERVAL
+                    )
+                    continue
+
             ws.emit(status_event)
 
             if download.state == DownloadState.CANCELED_STATE:
-                download.remove_from_client(delete_files=True)
+                try:
+                    download.remove_from_client(delete_files=True)
+                except (ClientNotWorking, CredentialInvalid):
+                    LOGGER.warning(
+                        'Could not remove download %s from %s; remove it '
+                        'there yourself',
+                        download.id, download.external_client.title
+                    )
                 pp.canceled()
                 self.queue.remove(download)
                 break
@@ -486,6 +509,23 @@ class DownloadHandler(metaclass=Singleton):
             ):
                 files_copied = True
                 pp.seeding()
+
+            elif (
+                download.state == DownloadState.IMPORTING_STATE
+                and not files_copied
+                and not exists(download.files[0])
+            ):
+                # Nothing to import; keep it in the client so nothing is lost
+                LOGGER.error(
+                    'Download %s finished, but its files are not found at %s. '
+                    'If the download client runs in another container, map '
+                    'the same folder in both, or add a remote mapping.',
+                    download.id, download.files[0]
+                )
+                download.state = DownloadState.FAILED_STATE
+                PostProcessor(download).failed()
+                self.queue.remove(download)
+                break
 
             elif download.state == DownloadState.IMPORTING_STATE:
                 if self.settings.sv.delete_completed_downloads:

@@ -25,11 +25,11 @@ from backend.base.logging import LOGGER, get_log_file_contents
 from backend.features.download_queue import (DownloadHandler,
                                              delete_download_history,
                                              get_download_history)
-from backend.features.library_import import (import_library,
-                                             propose_library_import)
+from backend.features.library_import import propose_library_import
 from backend.features.mass_edit import MassEditorActionManager
 from backend.features.search_full import manual_search
-from backend.features.tasks import (TaskHandler, delete_task_history,
+from backend.features.tasks import (ImportLibrary, TaskHandler,
+                                    delete_task_history,
                                     get_task_history)
 from backend.implementations.blocklist import (add_to_blocklist,
                                                delete_blocklist,
@@ -937,7 +937,8 @@ def api_library_import():
         ):
             raise InvalidKeyValue
 
-        import_library(data, rename_files)
+        # Can take minutes for big libraries, so don't block the request
+        TaskHandler().add(ImportLibrary(data, rename_files))
         return return_api({}, code=201)
 
 

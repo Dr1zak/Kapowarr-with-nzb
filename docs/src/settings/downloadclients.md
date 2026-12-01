@@ -33,6 +33,9 @@ The priority with which downloads are added to the client: Low, Normal (default)
 !!! warning "Every download needs its own folder"
     Kapowarr removes the download folder after importing, so it only imports from a folder that belongs to that download alone. For NZBGet, the option `AppendNzbDir` (`Settings > Paths`) must be enabled (which it is by default). SABnzbd always does this.
 
+!!! warning "Keep the history of the client"
+    Kapowarr finds finished downloads in the history of the client. Don't let the client remove finished downloads from its history right away (NZBGet: `KeepHistory` in `Settings > Download Queue` must not be `0`; SABnzbd: don't set the history retention to remove finished jobs). Kapowarr removes the download from the client itself after importing, if 'Delete Completed Downloads' is enabled.
+
 !!! tip "Docker"
     When the usenet client and Kapowarr run in different Docker containers, make sure that Kapowarr has access to the folder the client downloads to (e.g. mount the same host folder in both containers). If the folder is mounted at different paths in the two containers, add a [remote path mapping](#remote-path-mappings) for the client.
 

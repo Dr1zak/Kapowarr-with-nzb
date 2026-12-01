@@ -18,7 +18,7 @@ Kapowarr can search usenet indexers that offer a Newznab API. This includes most
 
 ### URL
 
-The base URL of the indexer's API, e.g. `https://api.nzbgeek.info` or `http://192.168.2.15:5076` for NZBHydra2. Kapowarr adds `/api` itself if it's not included already.
+The base URL of the indexer's API, e.g. `https://api.nzbgeek.info` for NZBGeek or `http://192.168.2.15:5076` for NZBHydra2. Kapowarr adds `/api` itself if it's not included already. Use the API URL that the indexer shows on its API page, which is not always the same as the URL of its website. For Prowlarr, use the per-indexer Newznab URL (e.g. `http://192.168.2.15:9696/1/`) and the Prowlarr API key.
 
 ### API Key
 
@@ -26,11 +26,15 @@ The API key of your account at the indexer (or the API key of NZBHydra2/Prowlarr
 
 ### Categories
 
-The Newznab categories to search in, separated by commas. Leave empty to use the standard comics category (`7030`). Some indexers put comics in a different or custom category; check the indexer's website for the category IDs it uses (e.g. `7030,7000`). Releases that are not in one of these categories will not be found.
+The Newznab categories to search in, separated by commas. Leave empty to detect them automatically: Kapowarr asks the indexer which categories it has, and uses every category with "comic" in its name (falls back to the standard comics category, `7030`). Fill this in only to override that, e.g. `7030,7020` to also search ebooks. Releases that are not in one of these categories will not be found.
+
+Kapowarr also uses the maximum page size that the indexer reports, so that no results are skipped on indexers that return fewer than 100 results per page.
 
 ### API limits
 
 Most usenet indexers limit how many API calls (searches and NZB downloads) can be made per day. To use as few as possible, Kapowarr searches for a volume as a whole first. If more than 5 issues are still missing afterwards, it does not search for them one by one.
+
+The RSS sync (checking for new releases) runs every 30 minutes and costs 1 to 5 API calls per indexer each time, so at least 48 calls per day. If your indexer allows fewer calls per day (common on free accounts), make the RSS sync run less often under System > Tasks > Scheduled, e.g. every 4 hours.
 
 ### Problems
 

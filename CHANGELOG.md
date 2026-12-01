@@ -13,7 +13,8 @@ upstream Kapowarr v1.3.2.
     - Kapowarr downloads the NZB file itself and sends it to the client, so the client doesn't need access to the indexer. Finished downloads are imported, renamed and matched like torrents.
     - Issues are searched both as `001` and `1`, as most usenet releases use zero-padded issue numbers.
     - After a restart, Kapowarr picks up downloads that are already in the client instead of grabbing them again.
-- **Newznab categories**: choose which categories to search per indexer (default: `7030`, Comics).
+- **Automatic indexer setup**: Kapowarr asks each Newznab indexer for its capabilities, and uses its comics categories (also custom ones) and its page size. Works with any Newznab indexer, e.g. NZBGeek (`https://api.nzbgeek.info`), DrunkenSlug, NZBHydra2 and Prowlarr.
+- **Newznab categories**: optionally override which categories to search per indexer.
 - **Download client category and priority** for NZBGet and SABnzbd (default category: `kapowarr`).
 - **Indexer problems are shown** on the Indexers page: an indexer whose last search failed is marked with ⚠ and the reason (wrong API key, API limit reached, connection failed). The mark disappears when a search succeeds again.
 - **Concurrent usenet/torrent downloads** setting (Settings > Download): how many usenet/torrent downloads are sent to the download client at once. The rest waits in the queue of Kapowarr. `0` means unlimited (the default, and the previous behaviour).
@@ -32,6 +33,10 @@ upstream Kapowarr v1.3.2.
 - The library list is loaded with one query for all volumes instead of separate counts per volume.
 - Database writes no longer wait for the disk on every commit (`synchronous = NORMAL`, safe with the write-ahead log), and there's a new index on `volume_files.volume_id`.
 - Direct downloads send at most two progress updates per second, and the shown speed is averaged over that time.
+- **Library import is much lighter on ComicVine**: the data of all new volumes is fetched in bulk, instead of three API calls per volume. Importing 30 volumes takes 3 API calls instead of 60, so large imports no longer stop halfway at the ComicVine rate limit. If the limit is reached anyway, the log says how many volumes weren't imported.
+- **Library import runs in the background** as a task with progress, instead of inside one web request that could time out behind a reverse proxy.
+- Library import doesn't scan the folder of a new volume twice, and doesn't run the database clean-up for every volume.
+- The library import proposal stops reading the root folders once the folder limit is reached (about 7x faster on a library of 50,000 files).
 
 ### Fixed
 
@@ -40,6 +45,15 @@ upstream Kapowarr v1.3.2.
 - **Downloads could get stuck in the queue**: when multiple downloads of the same download client (qBittorrent, Transmission, NZBGet, SABnzbd) were active, updating their status could crash a download thread.
 - A download could be started twice when multiple downloads finished at the same moment.
 - The test button when adding an indexer showed an error message even when the test succeeded.
+- Results were skipped on indexers that return fewer than 100 results per page.
+- **SABnzbd downloads were never imported** when the category set in Kapowarr (default `kapowarr`) didn't exist in SABnzbd.
+- **Usenet/torrent downloads got stuck** when the download client was unreachable for a moment (e.g. while its container updates). Kapowarr now retries, and a stuck download no longer blocks the queue.
+- **Downloads were reported as successful while nothing was imported** when Kapowarr can't access the folder of the download client (e.g. different Docker mounts). They are now marked as failed with a clear error in the log, and are left in the client.
+- A warning is logged when a download disappears from the usenet client, e.g. because the client doesn't keep its history.
+- The indexer API key is no longer stored in the download history.
+- The Unraid template no longer overrides the time zone of the server, and keeps the logs in appdata.
+- **'Import and Rename' crashed** on files with an apostrophe in the name (e.g. `Marvel's Voices`) when 'Change file date' is enabled. The remaining volumes were then not imported.
+- Files imported through library import didn't get their file date set when 'Create empty volume folders' is disabled or when the files were moved into an existing volume.
 
 ### Upgrade notes
 

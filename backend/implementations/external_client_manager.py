@@ -46,10 +46,6 @@ def synchronised(func: FuncType) -> FuncType:
     return cast(FuncType, wrapper)
 
 
-OPTIONAL_TOKENS = (ECF.CATEGORY, ECF.PRIORITY)
-"Tokens that don't have to be supplied, even if the client uses them"
-
-
 def _validate_category(value: Any) -> Union[str, None]:
     """Validate the category to add downloads to.
 
@@ -81,6 +77,16 @@ def _validate_priority(value: Any) -> Union[str, None]:
         return DownloadPriority(value).value
     except ValueError:
         raise InvalidKeyValue(ECF.PRIORITY.value, value)
+
+
+OPTIONAL_TOKENS = {
+    ECF.CATEGORY: _validate_category,
+    ECF.PRIORITY: _validate_priority
+}
+"""
+Tokens that don't have to be supplied, even if the client uses them, and
+their validator
+"""
 
 
 # region Base External Client
@@ -179,11 +185,7 @@ class BaseExternalClient(ExternalDownloadClient):
         for key in ECF._member_map_.values():
             if key in OPTIONAL_TOKENS:
                 filtered_data[key.value] = (
-                    (
-                        _validate_category
-                        if key == ECF.CATEGORY
-                        else _validate_priority
-                    )(data.get(key.value))
+                    OPTIONAL_TOKENS[key](data.get(key.value))
                     if key in self.required_tokens
                     else None
                 )

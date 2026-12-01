@@ -2,16 +2,15 @@
 
 from os.path import basename, join
 from threading import Event
-from typing import Any, Dict, Tuple, Union
+from typing import Tuple, Union
 
 from backend.base.custom_exceptions import IssueNotFound
 from backend.base.definitions import (DownloadClientIdentifier,
                                       DownloadService, DownloadState,
-                                      DownloadType, ExternalDownload,
-                                      ExternalDownloadClient)
+                                      DownloadType, ExternalDownloadClient)
 from backend.base.logging import LOGGER
 from backend.implementations.download_client_manager import DownloadClients
-from backend.implementations.download_clients.base import BaseDirectDownload
+from backend.implementations.download_clients.Torrent import TorrentDownload
 from backend.implementations.external_client_manager import ExternalClients
 from backend.implementations.naming import generate_issue_name
 from backend.implementations.remote_mapping import RemoteMappings
@@ -20,25 +19,11 @@ from backend.internals.settings import Settings
 
 
 @DownloadClients.register_client(DownloadClientIdentifier.USENET)
-class UsenetDownload(ExternalDownload, BaseDirectDownload):
-    "A download of an NZB file using an external usenet client (e.g. NZBGet)"
-
-    @property
-    def external_client(self) -> ExternalDownloadClient:
-        return self._external_client
-
-    @external_client.setter
-    def external_client(self, value: ExternalDownloadClient) -> None:
-        self._external_client = value
-        return
-
-    @property
-    def external_id(self) -> Union[str, None]:
-        return self._external_id
-
-    @property
-    def sleep_event(self) -> Event:
-        return self._sleep_event
+class UsenetDownload(TorrentDownload):
+    """
+    A download of an NZB file using an external usenet client (e.g. NZBGet).
+    Works like a torrent download, except for finding the name and the folder.
+    """
 
     def __init__(
         self,
@@ -119,17 +104,6 @@ class UsenetDownload(ExternalDownload, BaseDirectDownload):
         self._files = [join(self._download_folder, self._title)]
         return
 
-    def run(self) -> None:
-        self._external_id = self.external_client.add_download(
-            self.download_link,
-            RemoteMappings.local_to_remote(
-                self._external_client.id,
-                self._download_folder
-            ),
-            self.title
-        )
-        return
-
     def update_status(self) -> None:
         if not self.external_id:
             return
@@ -137,6 +111,13 @@ class UsenetDownload(ExternalDownload, BaseDirectDownload):
         status = self.external_client.get_download(self.external_id)
         if not status:
             if status is None:
+                if self._state != DownloadState.CANCELED_STATE:
+                    LOGGER.warning(
+                        "Download '%s' is not found in %s anymore. If it "
+                        "wasn't removed there, make sure the client keeps "
+                        "finished downloads in its history.",
+                        self.title, self.external_client.title
+                    )
                 self._state = DownloadState.CANCELED_STATE
             return
 
@@ -157,23 +138,3 @@ class UsenetDownload(ExternalDownload, BaseDirectDownload):
             self._state = status['state']
 
         return
-
-    def remove_from_client(self, delete_files: bool) -> None:
-        if not self.external_id:
-            return
-
-        self.external_client.delete_download(self.external_id, delete_files)
-        return
-
-    def stop(self,
-        state: DownloadState = DownloadState.CANCELED_STATE
-    ) -> None:
-        self._state = state
-        self._sleep_event.set()
-        return
-
-    def as_dict(self) -> Dict[str, Any]:
-        return {
-            **super().as_dict(),
-            'client': self.external_client.id if self._external_client else None
-        }

@@ -8,10 +8,11 @@ from typing import TYPE_CHECKING, Any, Dict, List, Tuple, Type, TypeVar, Union
 
 from backend.base.custom_exceptions import (InvalidKeyValue,
                                             TaskNotDeletable, TaskNotFound)
-from backend.base.definitions import QueuedTaskData, Task
+from backend.base.definitions import CVFileMapping, QueuedTaskData, Task
 from backend.base.helpers import Singleton, get_schedules_next_run
 from backend.base.logging import LOGGER
 from backend.features.download_queue import DownloadHandler
+from backend.features.library_import import import_library
 from backend.features.search_discover import discover_downloads
 from backend.features.search_full import auto_search
 from backend.implementations.conversion import mass_convert
@@ -834,6 +835,50 @@ class UpdateAll(LibraryTask):
 
 
 # region System tasks
+class ImportLibrary(LibraryTask):
+    """
+    Import the chosen files of the library import. Not registered, as it's
+    only started from the library import page.
+    """
+
+    action = 'library_import'
+    stop = False
+    message = ''
+    display_title = 'Library Import'
+
+    @property
+    def volume_id(self) -> None:
+        return None
+
+    @property
+    def issue_id(self) -> None:
+        return None
+
+    def __init__(
+        self,
+        matches: List[CVFileMapping],
+        rename_files: bool = False
+    ) -> None:
+        """Create the task.
+
+        Args:
+            matches (List[CVFileMapping]): The files and their CV match.
+            rename_files (bool, optional): Rename the files after importing.
+                Defaults to False.
+        """
+        self.matches = matches
+        self.rename_files = rename_files
+        return
+
+    def run(self) -> None:
+        def progress(done: int, total: int) -> None:
+            self.message = f'Importing volumes ({done}/{total})'
+            WebSocket().emit(TaskStatusEvent(self.message))
+
+        import_library(self.matches, self.rename_files, progress)
+        return
+
+
 @TaskHandler.register_task("backup_db")
 class BackupDatabase(Task):
     "Create a backup of the database"

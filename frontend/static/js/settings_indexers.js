@@ -15,24 +15,19 @@ function describeIndexerError(lastError) {
 };
 
 function createCategoriesInput(inputId) {
-	const row = document.createElement('tr');
-	const header = document.createElement('th');
-	const label = document.createElement('label');
-	label.innerText = 'Categories';
-	label.setAttribute('for', inputId);
-	header.appendChild(label);
-	row.appendChild(header);
-	const container = document.createElement('td');
-	const input = document.createElement('input');
-	input.type = 'text';
-	input.id = inputId;
-	input.placeholder = '7030';
-	container.appendChild(input);
-	const description = document.createElement('p');
-	description.innerText = "Comma separated category IDs to search in. Leave empty to use the standard comics category (7030). Some indexers put comics in a different category, e.g. '7030,7000'.";
-	container.appendChild(description);
-	row.appendChild(container);
-	return row;
+	return createSettingRow(
+		createTextInput(inputId, 'Automatic'),
+		'Categories',
+		"Comma separated category IDs to search in. Leave empty to detect the comics categories of the indexer automatically (falls back to 7030). Only fill in to override, e.g. '7030,7020'."
+	);
+};
+
+function createApiKeyInput(inputId) {
+	return createSettingRow(
+		createTextInput(inputId),
+		'API Key',
+		"The API key of your account at the indexer (or of NZBHydra2/Prowlarr). The URL is the base URL of the indexer, e.g. 'https://api.nzbgeek.info' or 'http://192.168.2.15:5076'."
+	);
 };
 
 function createGCAvoidLargeDownloadsInput(inputId) {
@@ -54,26 +49,6 @@ function createGCAvoidLargeDownloadsInput(inputId) {
 	row.appendChild(container);
 	return row;
 }
-
-function createApiKeyInput(inputId) {
-	const row = document.createElement('tr');
-	const header = document.createElement('th');
-	const label = document.createElement('label');
-	label.innerText = 'API Key';
-	label.setAttribute('for', inputId);
-	header.appendChild(label);
-	row.appendChild(header);
-	const container = document.createElement('td');
-	const input = document.createElement('input');
-	input.type = 'text';
-	input.id = inputId;
-	container.appendChild(input);
-	const description = document.createElement('p');
-	description.innerText = "The API key of your account at the indexer (or of NZBHydra2/Prowlarr). The URL is the base URL of the indexer, e.g. 'https://api.nzbgeek.info' or 'http://192.168.2.15:5076'.";
-	container.appendChild(description);
-	row.appendChild(container);
-	return row;
-};
 
 const defaultServicePreference = [
 	"Mega", "MediaFire",

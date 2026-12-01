@@ -21,11 +21,6 @@ TPB_FORMATS = (
     "{title}"
 )
 
-VAI_FORMATS = (
-    "{title} {year}",
-    "{title}"
-)
-
 VOLUME_FORMATS = (
     "{title} {year}",
     "{title}"
@@ -79,10 +74,10 @@ class UsenetQueryBuilder(QueryBuilder):
         if query_keys.special_version == SpecialVersion.TPB:
             queries = TPB_FORMATS
 
-        elif query_keys.special_version == SpecialVersion.VOLUME_AS_ISSUE:
-            queries = VAI_FORMATS
-
-        elif query_keys.issue_number is None:
+        elif (
+            query_keys.special_version == SpecialVersion.VOLUME_AS_ISSUE
+            or query_keys.issue_number is None
+        ):
             queries = VOLUME_FORMATS
 
         elif self.originally_volume_search:

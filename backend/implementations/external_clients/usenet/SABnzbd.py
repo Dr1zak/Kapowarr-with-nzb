@@ -18,10 +18,10 @@ from backend.base.definitions import (BrokenClientReason, Constants,
                                       ExternalClientField as ECF)
 from backend.base.helpers import Session
 from backend.base.logging import LOGGER
-from backend.implementations.external_client_manager import (
-    BaseExternalClient, ExternalClients, synchronised)
+from backend.implementations.external_client_manager import (ExternalClients,
+                                                             synchronised)
 from backend.implementations.external_clients.usenet.common import (
-    dedicated_folder, dupe_key, fetch_nzb)
+    UsenetClient, dedicated_folder, dupe_key, fetch_nzb)
 
 MIN_VERSION = 3
 
@@ -54,13 +54,11 @@ HISTORY_LIMIT = 200
         ECF.CATEGORY, ECF.PRIORITY
     )
 )
-class SABnzbd(BaseExternalClient):
+class SABnzbd(UsenetClient):
     def __init__(self, client_id: int) -> None:
         super().__init__(client_id)
 
         self.ssn = Session()
-        self.last_update: float = 0.0
-        self.statuses: Dict[str, Union[Dict[str, Any], None]] = {}
         return
 
     # region Helpers
@@ -193,10 +191,9 @@ class SABnzbd(BaseExternalClient):
         }
         history = {
             h['nzo_id']: h
-            for h in self._history_slots(
-                category=self.category or Constants.EXTERNAL_DOWNLOAD_TAG,
-                nzo_ids=','.join(self.statuses)
-            )
+            # No category filter: SABnzbd files downloads with an unknown
+            # category under its default category ('*')
+            for h in self._history_slots(nzo_ids=','.join(self.statuses))
         }
         try:
             download_rate = int(float(queue.get('kbpersec') or 0) * 1024)
@@ -325,18 +322,6 @@ class SABnzbd(BaseExternalClient):
         return nzo_id
 
     @synchronised
-    def get_download(self, download_id: str) -> Union[Dict[str, Any], None]:
-        if (
-            download_id not in self.statuses
-            or self.last_update + Constants.EXTERNAL_CLIENT_UPDATE_INTERVAL
-                < time()
-        ):
-            self.statuses.setdefault(download_id, None)
-            self._update_statuses()
-
-        return self.statuses[download_id]
-
-    @synchronised
     def delete_download(self, download_id: str, delete_files: bool) -> None:
         # The download is either in the queue or in the history. Deleting
         # from the queue also removes the partially downloaded files.
@@ -351,9 +336,6 @@ class SABnzbd(BaseExternalClient):
                 pass
 
         self.statuses.pop(download_id, None)
-        return
-
-    def on_shutdown(self) -> None:
         return
 
     @classmethod

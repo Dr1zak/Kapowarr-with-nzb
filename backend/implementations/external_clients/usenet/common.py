@@ -7,14 +7,17 @@ Functionality shared by the usenet clients (NZBGet, SABnzbd)
 from hashlib import sha1
 from os.path import basename
 from re import compile
-from typing import Union
+from time import time
+from typing import Any, Dict, Union
 
 from requests.exceptions import RequestException
 
 from backend.base.custom_exceptions import ClientNotWorking, DownloadLinkBroken
-from backend.base.definitions import BrokenClientReason
+from backend.base.definitions import BrokenClientReason, Constants
 from backend.base.helpers import Session
 from backend.base.logging import LOGGER
+from backend.implementations.external_client_manager import (
+    BaseExternalClient, synchronised)
 
 DUPE_KEY_PREFIX = "kapowarr-"
 
@@ -112,3 +115,35 @@ def fetch_nzb(download_link: str) -> bytes:
         raise ClientNotWorking(BrokenClientReason.ACCESS_DENIED)
 
     raise DownloadLinkBroken(download_link)
+
+
+class UsenetClient(BaseExternalClient):
+    """
+    Base of the usenet clients. The statuses of all downloads are fetched at
+    once and cached for a short time, as every download polls separately.
+    """
+
+    def __init__(self, client_id: int) -> None:
+        super().__init__(client_id)
+        self.last_update: float = 0.0
+        self.statuses: Dict[str, Union[Dict[str, Any], None]] = {}
+        return
+
+    def _update_statuses(self) -> None:
+        "Fetch the statuses of all downloads in `self.statuses`"
+        raise NotImplementedError
+
+    @synchronised
+    def get_download(self, download_id: str) -> Union[Dict[str, Any], None]:
+        if (
+            download_id not in self.statuses
+            or self.last_update + Constants.EXTERNAL_CLIENT_UPDATE_INTERVAL
+                < time()
+        ):
+            self.statuses.setdefault(download_id, None)
+            self._update_statuses()
+
+        return self.statuses[download_id]
+
+    def on_shutdown(self) -> None:
+        return

@@ -59,7 +59,6 @@ class NewznabParsing(unittest.TestCase):
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0]['title'], 'Batman.001.2016.Digital')
         self.assertEqual(items[0]['link'], 'https://indexer/getnzb/1')
-        self.assertEqual(items[0]['web_link'], 'https://indexer/details/1')
         # newznab:attr size is preferred over enclosure length
         self.assertEqual(items[0]['size'], 2000)
         self.assertIsNotNone(items[0]['pub_date'])
@@ -90,7 +89,7 @@ class NewznabParsing(unittest.TestCase):
         Newznab.RELEASE_TITLES.clear()
         with patch.object(Newznab, 'RELEASE_TITLES_LIMIT', 3):
             for i in range(5):
-                Newznab.remember_release_title(f'link{i}', f'title{i}', i)
+                Newznab.remember_release_title(f'link{i}', f'title{i}')
 
         self.assertEqual(
             list(Newznab.RELEASE_TITLES), ['link2', 'link3', 'link4']
@@ -100,6 +99,10 @@ class NewznabParsing(unittest.TestCase):
     def test_categories(self):
         self.assertEqual(Newznab.parse_categories(None), '7030')
         self.assertEqual(Newznab.parse_categories('7000'), '7000')
+        # User setting wins over detected categories
+        self.assertEqual(Newznab.parse_categories('7000', '7035'), '7000')
+        self.assertEqual(Newznab.parse_categories(None, '7035'), '7035')
+        self.assertEqual(Newznab.parse_categories('', ''), '7030')
 
         self.assertEqual(_validate_categories(' 7030, 7000 ,'), '7030,7000')
         self.assertIsNone(_validate_categories(''))
@@ -115,6 +118,46 @@ class NewznabParsing(unittest.TestCase):
         self.assertIsNone(_validate_priority(None))
         with self.assertRaises(InvalidKeyValue):
             _validate_priority('urgent')
+
+
+class NewznabCaps(unittest.TestCase):
+    def test_nzbgeek_layout(self):
+        # Shortened version of the real response of NZBGeek
+        caps = (
+            '<caps><limits max="100" default="100"/><categories>'
+            '<category id="7000" name="Books">'
+            '<subcat id="7010" name="Mags"/><subcat id="7020" name="Ebook"/>'
+            '<subcat id="7030" name="Comics"/></category>'
+            '<category id="8000" name="Other"/></categories></caps>'
+        )
+        self.assertEqual(Newznab._parse_caps(caps), (100, '7030'))
+
+    def test_custom_categories_and_small_pages(self):
+        caps = (
+            '<caps><limits max="50" default="25"/><categories>'
+            '<category id="7000" name="Books">'
+            '<subcat id="7030" name="Comics"/></category>'
+            '<category id="100500" name="Comics &amp; Manga">'
+            '<subcat id="100501" name="Western comics"/></category>'
+            '</categories></caps>'
+        )
+        self.assertEqual(
+            Newznab._parse_caps(caps), (50, '7030,100500,100501')
+        )
+
+    def test_no_info(self):
+        # Error, garbage or no comic categories -> defaults
+        self.assertEqual(
+            Newznab._parse_caps('<error code="100"/>'), (100, '7030')
+        )
+        self.assertEqual(Newznab._parse_caps('not xml'), (100, '7030'))
+        self.assertEqual(
+            Newznab._parse_caps(
+                '<caps><limits max="500"/><categories>'
+                '<category id="2000" name="Movies"/></categories></caps>'
+            ),
+            (100, '7030')
+        )
 
 
 class UsenetQueries(unittest.TestCase):
@@ -355,6 +398,32 @@ class SABnzbdStatuses(unittest.TestCase):
         self.assertEqual(s['e']['state'], DownloadState.DOWNLOADING_STATE)
         self.assertIsNone(s['f'])
 
+    def test_history_not_filtered_on_category(self):
+        # SABnzbd files a download with an unknown category under '*', so
+        # filtering the history on our category would never find it
+        calls: List[Any] = []
+        client = _client(SABnzbd, {})
+        client._category = 'comics'
+
+        def fake_api(mode: str, params: Any = None) -> Any:
+            calls.append((mode, params))
+            if mode == 'history':
+                return {'history': {'slots': [{
+                    'nzo_id': 'a', 'status': 'Completed', 'name': 'Batman 001',
+                    'storage': '/dl/Batman 001', 'category': '*'
+                }]}}
+            return {'queue': {'slots': []}}
+
+        client._api = fake_api
+        client.statuses = {'a': None}
+        client._update_statuses()
+
+        self.assertEqual(
+            client.statuses['a']['state'], DownloadState.IMPORTING_STATE
+        )
+        history_params = [p for m, p in calls if m == 'history'][0]
+        self.assertNotIn('category', history_params)
+
 
 class ConcurrentPolling(unittest.TestCase):
     "Every download polls its client from its own thread"
@@ -422,3 +491,21 @@ class ConcurrentPolling(unittest.TestCase):
     def test_polling_while_adding(self):
         from threading import RLock
         self.assertEqual(self._run(RLock()), [])
+
+
+class StripApiKey(unittest.TestCase):
+    def test_strip(self):
+        from backend.implementations.download_preppers.usenet.Newznab import \
+            strip_api_key
+        self.assertEqual(
+            strip_api_key('https://api.nzbgeek.info/api?t=get&id=abc&apikey=X'),
+            'https://api.nzbgeek.info/api?t=get&id=abc'
+        )
+        self.assertEqual(
+            strip_api_key('https://x/api?apikey=X&t=get&id=1'),
+            'https://x/api?t=get&id=1'
+        )
+        self.assertEqual(
+            strip_api_key('https://x/getnzb/abc.nzb?i=1&r=X'),
+            'https://x/getnzb/abc.nzb?i=1'
+        )

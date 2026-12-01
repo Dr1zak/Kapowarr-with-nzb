@@ -4,7 +4,7 @@
 Processing/Altering individual files with permissions, ownership, file date, etc.
 """
 
-from typing import List, Union
+from typing import Any, Dict, List, Union
 
 from backend.base.definitions import FileDate
 from backend.base.files import (set_file_date, set_volume_folder_owner_group,
@@ -36,13 +36,24 @@ def mass_set_file_date(
         # Setting disabled
         return
 
+    params: Dict[str, Any] = {
+        "volume_id": volume_id,
+        "issue_id": issue_id or -1
+    }
     issue_filter = ""
     filepath_sql_filter = ""
     if issue_id:
         issue_filter = "AND i.id = :issue_id"
     if filepath_filter:
-        filepath_list = "'" + "','".join(filepath_filter) + "'"
-        filepath_sql_filter = f"AND f.filepath IN ({filepath_list})"
+        # Placeholders, as a filepath can contain quotes
+        filepath_params = {
+            f"filepath{index}": filepath
+            for index, filepath in enumerate(filepath_filter)
+        }
+        params.update(filepath_params)
+        filepath_sql_filter = "AND f.filepath IN ({})".format(
+            ",".join(":" + key for key in filepath_params)
+        )
 
     cursor = get_db()
     cursor.execute(f"""
@@ -57,10 +68,7 @@ def mass_set_file_date(
             {filepath_sql_filter}
             AND i.date IS NOT NULL
         """,
-        {
-            "volume_id": volume_id,
-            "issue_id": issue_id or -1
-        }
+        params
     )
 
     for filepath, date in cursor:

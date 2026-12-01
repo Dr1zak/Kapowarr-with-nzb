@@ -1113,7 +1113,8 @@ class Library:
         monitor_new_issues: bool = True,
         volume_folder: Union[str, None] = None,
         special_version: Union[SpecialVersion, None] = None,
-        auto_search: bool = False
+        auto_search: bool = False,
+        metadata: Union[VolumeMetadata, None] = None
     ) -> int:
         """Add a volume to the library.
 
@@ -1144,6 +1145,11 @@ class Library:
             auto_search (bool, optional): Start an auto search for the volume
                 after adding it.
                 Defaults to False.
+
+            metadata (Union[VolumeMetadata, None], optional): The metadata of
+                the volume including its issues, if already fetched. Saves API
+                calls when adding many volumes.
+                Defaults to None.
 
         Raises:
             RootFolderNotFound: The root folder with the given ID was not found.
@@ -1177,7 +1183,7 @@ class Library:
         # Raises RootFolderNotFound when ID is invalid
         root_folder = RootFolders().get_one(root_folder_id)
 
-        vd = run(ComicVine().fetch_volume(comicvine_id))
+        vd = metadata or run(ComicVine().fetch_volume(comicvine_id))
 
         cursor = get_db()
         with cursor:
@@ -1284,7 +1290,8 @@ class Library:
 
             if Settings().sv.create_empty_volume_folders:
                 create_folder(folder)
-                scan_files(volume_id)
+                # A new volume has no files yet, so none can become unmatched
+                scan_files(volume_id, del_unmatched_files=False)
 
             volume.apply_monitor_scheme(monitor_scheme)
 

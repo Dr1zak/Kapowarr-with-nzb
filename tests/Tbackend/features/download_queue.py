@@ -2,9 +2,13 @@ import unittest
 from sys import getswitchinterval, setswitchinterval
 from threading import Event, Thread
 from typing import Any, List
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
-from backend.base.definitions import Download, DownloadState, ExternalDownload
+from backend.base.custom_exceptions import ClientNotWorking
+from backend.base.definitions import (BrokenClientReason, Constants, Download,
+                                      DownloadState, DownloadType,
+                                      ExternalDownload)
+from backend.features import download_queue
 from backend.features.download_queue import DownloadHandler
 
 
@@ -123,3 +127,57 @@ class ConcurrentDownloads(unittest.TestCase):
             setswitchinterval(old_interval)
 
         self.assertEqual(errors, [])
+
+
+class ExternalDownloadLoop(unittest.TestCase):
+    "The thread that follows a usenet/torrent download in the client"
+
+    def _run(self, statuses: List[Any], files: List[str]) -> Any:
+        handler = _handler(max_direct=1, max_external=0)
+        download = MagicMock(spec=ExternalDownload)
+        download.id = 1
+        download.state = DownloadState.DOWNLOADING_STATE
+        download.files = files
+        download.sleep_event = Event()
+        download.external_client.download_type = DownloadType.USENET
+
+        def update_status() -> None:
+            status = statuses.pop(0)
+            if isinstance(status, Exception):
+                raise status
+            download.state = status
+
+        download.update_status.side_effect = update_status
+        handler.queue.append(download)
+
+        with patch.object(Constants, 'EXTERNAL_CLIENT_UPDATE_INTERVAL', 0), \
+                patch.object(download_queue, 'WebSocket'), \
+                patch.object(download_queue, 'PostProcessor') as PP, \
+                patch.object(
+                    download_queue, 'PostProcessorTorrentsComplete'
+                ) as PPC:
+            handler._DownloadHandler__run_external_download(download)
+
+        self.assertNotIn(download, handler.queue)
+        return download, PP, PPC
+
+    def test_client_down_for_a_moment(self):
+        # E.g. NZBGet restarting: keep following the download
+        download, _, PPC = self._run(
+            [
+                ClientNotWorking(BrokenClientReason.CONNECTION_ERROR),
+                DownloadState.IMPORTING_STATE
+            ],
+            [__file__]
+        )
+        PPC.return_value.success.assert_called_once()
+
+    def test_files_not_found(self):
+        # Must not be removed from the client or reported as success
+        download, PP, PPC = self._run(
+            [DownloadState.IMPORTING_STATE], ['/does/not/exist']
+        )
+        PPC.return_value.success.assert_not_called()
+        PP.return_value.failed.assert_called_once()
+        download.remove_from_client.assert_not_called()
+        self.assertEqual(download.state, DownloadState.FAILED_STATE)

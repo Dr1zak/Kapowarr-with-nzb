@@ -2,6 +2,7 @@
 
 from re import IGNORECASE, compile
 from typing import List, Union
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from xml.etree.ElementTree import ParseError, fromstring
 
 from requests import RequestException
@@ -29,6 +30,24 @@ content_disposition_filename = compile(
     r'filename\*?=(?:UTF-8\'\')?"?([^";]+?)(?:\.nzb)?"?(?:;|$)',
     IGNORECASE
 )
+
+
+def strip_api_key(link: str) -> str:
+    """Remove the API key from an NZB link ('apikey', or 'r' in feed links).
+
+    Args:
+        link (str): The NZB link.
+
+    Returns:
+        str: The link without the API key.
+    """
+    parts = urlsplit(link)
+    query = [
+        (k, v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+        if k.lower() not in ('apikey', 'r')
+    ]
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 @DownloadPreppers.register_prepper(DownloadType.USENET, "Newznab")
@@ -103,7 +122,7 @@ class NewznabPrepper(DownloadPrepper):
 
     def get_downloads(self) -> List[Download]:
         if self.link in RELEASE_TITLES:
-            title = RELEASE_TITLES[self.link][0]
+            title = RELEASE_TITLES[self.link]
         else:
             title = _clean_release_title(self._fetch_release_title())
         self._web_title = title
@@ -137,7 +156,8 @@ class NewznabPrepper(DownloadPrepper):
                 covered_issues=info["issue_number"],
                 download_service=DownloadService.USENET,
                 source_name=indexer_title,
-                web_link=self.link,
+                # Shown in the history; don't store the API key there
+                web_link=strip_api_key(self.link),
                 web_title=title,
                 web_sub_title=None,
                 forced_match=self.force_match

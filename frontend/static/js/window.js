@@ -1,3 +1,29 @@
+function createSettingRow(input, labelText, hint) {
+	// A form row: label, input and a hint text below the input
+	const row = document.createElement('tr');
+	const header = document.createElement('th');
+	const label = document.createElement('label');
+	label.innerText = labelText;
+	label.setAttribute('for', input.id);
+	header.appendChild(label);
+	row.appendChild(header);
+	const container = document.createElement('td');
+	container.appendChild(input);
+	const description = document.createElement('p');
+	description.innerText = hint;
+	container.appendChild(description);
+	row.appendChild(container);
+	return row;
+};
+
+function createTextInput(id, placeholder='') {
+	const input = document.createElement('input');
+	input.type = 'text';
+	input.id = id;
+	input.placeholder = placeholder;
+	return input;
+};
+
 function showWindow(id) {
 	// Deselect all windows
 	document.querySelectorAll('.window > section').forEach(window => {

@@ -3,31 +3,35 @@
 from asyncio import run
 from glob import glob
 from itertools import chain
-from os.path import abspath, basename, dirname, isfile, join, splitext
-from typing import Any, Dict, List, Union
+from os.path import (abspath, basename, dirname, isdir, isfile, join,
+                     splitext)
+from typing import Any, Callable, Dict, List, Union
 
 from backend.base.custom_exceptions import (InvalidKeyValue,
                                             MetadataSourceRateLimitReached,
                                             VolumeAlreadyAdded,
                                             VolumeNotMatched)
 from backend.base.definitions import (CVFileMapping, FileConstants,
-                                      FilenameData, MonitorScheme,
-                                      SpecialVersion)
+                                      FilenameData, IssueMetadata,
+                                      MonitorScheme, SpecialVersion,
+                                      VolumeMetadata)
 from backend.base.file_extraction import extract_filename_data
 from backend.base.files import (change_basefolder, common_folder,
                                 delete_empty_parent_folders,
-                                folder_is_inside_folder,
-                                list_files, rename_file)
+                                folder_is_inside_folder, iter_files,
+                                rename_file)
 from backend.base.helpers import force_suffix
 from backend.base.logging import LOGGER
 from backend.implementations.comicvine import ComicVine
 from backend.implementations.file_matching import scan_files
+from backend.implementations.file_processing import mass_process_files
 from backend.implementations.matching import match_special_version
 from backend.implementations.naming import mass_rename
 from backend.implementations.root_folders import RootFolders
 from backend.implementations.volumes import Library
 from backend.internals.db import commit
 from backend.internals.db_models import FilesDB
+from backend.internals.settings import Settings
 
 
 def _group_matches(
@@ -171,14 +175,14 @@ def propose_library_import(
     else:
         scan_folders = root_folders.copy()
 
-    try:
-        all_files = chain.from_iterable(
-            list_files(f, FileConstants.CONTENT_EXTENSIONS)
-            for f in scan_folders
-        )
-
-    except NotADirectoryError:
+    if folder_filter and not all(isdir(f) for f in scan_folders):
         raise InvalidKeyValue('folder_filter', folder_filter)
+
+    # Lazy, so that the walk stops once the limit is reached
+    all_files = chain.from_iterable(
+        iter_files(f, FileConstants.CONTENT_EXTENSIONS)
+        for f in scan_folders
+    )
 
     # Get imported files
     imported_files = {
@@ -256,9 +260,48 @@ def propose_library_import(
     return result
 
 
+def _prefetch_volumes(cv_ids: List[int]) -> Dict[int, VolumeMetadata]:
+    """Fetch the metadata of the volumes, including issues, in bulk. Costs a
+    few API calls for all volumes, instead of a few per volume.
+
+    Args:
+        cv_ids (List[int]): The CV IDs of the volumes.
+
+    Returns:
+        Dict[int, VolumeMetadata]: Mapping from CV ID to the metadata. Volumes
+            that couldn't be fetched completely (e.g. because of the rate
+            limit) are left out, so that they're fetched one by one instead.
+    """
+    if not cv_ids:
+        return {}
+
+    cv = ComicVine()
+    try:
+        volumes = run(cv.fetch_volumes(cv_ids))
+        issues = run(cv.fetch_issues([v['comicvine_id'] for v in volumes]))
+    except (VolumeNotMatched, MetadataSourceRateLimitReached):
+        return {}
+
+    volume_to_issues: Dict[int, List[IssueMetadata]] = {}
+    for issue in issues:
+        volume_to_issues.setdefault(issue['volume_id'], []).append(issue)
+
+    result: Dict[int, VolumeMetadata] = {}
+    for volume in volumes:
+        volume_issues = volume_to_issues.get(volume['comicvine_id'], [])
+        if len(volume_issues) != volume['issue_count']:
+            # Incomplete (rate limit) or CV data mismatch; fetch it separately
+            continue
+        volume['issues'] = volume_issues
+        result[volume['comicvine_id']] = volume
+
+    return result
+
+
 def import_library(
     matches: List[CVFileMapping],
-    rename_files: bool = False
+    rename_files: bool = False,
+    on_progress: Callable[[int, int], None] = lambda done, total: None
 ) -> None:
     """Add volume to library and import linked files.
 
@@ -267,6 +310,10 @@ def import_library(
 
         rename_files (bool, optional): Trigger a rename after importing files.
             Defaults to False.
+
+        on_progress (Callable[[int, int], None], optional): Called before each
+            volume with the amount of volumes done and the total amount.
+            Defaults to doing nothing.
     """
     LOGGER.info('Starting library import')
 
@@ -275,8 +322,18 @@ def import_library(
         cvid_to_filepath.setdefault(m['id'], []).append(m['filepath'])
     LOGGER.debug(f'id_to_filepath: {cvid_to_filepath}')
 
+    metadata = _prefetch_volumes([
+        cv_id
+        for cv_id in cvid_to_filepath
+        if not Library._cv_to_id(cv_id)
+    ])
+    scanned_by_add = Settings().sv.create_empty_volume_folders
+
     root_folders = RootFolders().get_all()
-    for cv_id, files in cvid_to_filepath.items():
+    total = len(cvid_to_filepath)
+    for index, (cv_id, files) in enumerate(cvid_to_filepath.items()):
+        on_progress(index, total)
+
         # Find root folder that media is in
         for root_folder in root_folders:
             if folder_is_inside_folder(root_folder.folder, files[0]):
@@ -298,7 +355,8 @@ def import_library(
                 monitored=True,
                 monitor_scheme=MonitorScheme.ALL,
                 monitor_new_issues=True,
-                volume_folder=lcf if not rename_files else None
+                volume_folder=lcf if not rename_files else None,
+                metadata=metadata.get(cv_id)
             )
             commit()
 
@@ -327,9 +385,16 @@ def import_library(
 
         except MetadataSourceRateLimitReached:
             # Hit rate limit so can't add any volumes anymore
+            LOGGER.warning(
+                'ComicVine rate limit reached during library import. '
+                '%d of %d volumes were not imported; run the library import '
+                'again later to import them.',
+                total - index, total
+            )
             break
 
-        if rename_files or volume_already_added:
+        files_moved = rename_files or volume_already_added
+        if files_moved:
             # Move files not already in the volume folder into the volume folder
             vf = Library.get_volume(volume_id).vd.folder
 
@@ -355,10 +420,21 @@ def import_library(
 
             files = list(file_changes.values())
 
-        scan_files(volume_id, filepath_filter=files)
+        if files_moved or not scanned_by_add:
+            # Otherwise, adding the volume already scanned its folder, which
+            # contains these files
+            scan_files(
+                volume_id,
+                filepath_filter=files,
+                del_unmatched_files=False
+            )
+
+        # Adding the volume processed the files before they were matched
+        mass_process_files(volume_id, filepath_filter=files)
 
         if rename_files:
             # Rename the filenames themselves
             mass_rename(volume_id, filepath_filter=files)
 
+    on_progress(total, total)
     return

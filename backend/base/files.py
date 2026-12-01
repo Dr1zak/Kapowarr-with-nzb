@@ -13,7 +13,7 @@ from os.path import (abspath, basename, commonpath, dirname, isdir,
                      isfile, join, relpath, samefile, sep, splitext)
 from re import compile
 from shutil import chown, copy2, copytree, move, rmtree
-from typing import Dict, Iterable, List, Sequence, Union
+from typing import Dict, Iterable, Iterator, List, Sequence, Union
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from backend.base.definitions import (CharConstants, Constants,
@@ -71,6 +71,41 @@ def list_folders(base_folder: str) -> List[str]:
     return folders
 
 
+def iter_files(folder: str, ext: Iterable[str] = []) -> Iterator[str]:
+    """Like `list_files`, but yields the files while walking the folder, so
+    the walk stops when the caller stops iterating.
+
+    Args:
+        folder (str): The base folder to search through.
+
+        ext (Iterable[str], optional): File extensions to only include.
+            Dot-prefix optional. Keep empty to allow all extensions.
+            Defaults to [].
+
+    Yields:
+        Iterator[str]: The absolute paths of the files in the folder.
+    """
+    to_dos = deque((folder,))
+    ext = {force_prefix(e.lower(), '.') for e in ext}
+
+    while to_dos:
+        to_do = to_dos.popleft()
+        with scandir(to_do) as entries:
+            for f in entries:
+                if f.is_dir():
+                    to_dos.append(f.path)
+
+                elif (
+                    f.is_file()
+                    and not f.name.startswith('.')
+                    and check_filter(
+                        splitext(f.name)[1].lower(),
+                        ext
+                    )
+                ):
+                    yield f.path
+
+
 def list_files(folder: str, ext: Iterable[str] = []) -> List[str]:
     """List all files in a folder recursively with absolute paths. Hidden files
     (files starting with `.`) are ignored.
@@ -85,27 +120,7 @@ def list_files(folder: str, ext: Iterable[str] = []) -> List[str]:
     Returns:
         List[str]: The absolute paths of the files in the folder.
     """
-    files: List[str] = []
-    to_dos = deque((folder,))
-    ext = {force_prefix(e.lower(), '.') for e in ext}
-
-    while to_dos:
-        to_do = to_dos.popleft()
-        for f in scandir(to_do):
-            if f.is_dir():
-                to_dos.append(f.path)
-
-            elif (
-                f.is_file()
-                and not f.name.startswith('.')
-                and check_filter(
-                    splitext(f.name)[1].lower(),
-                    ext
-                )
-            ):
-                files.append(f.path)
-
-    return files
+    return list(iter_files(folder, ext))
 
 
 def get_archive_mimetype(filepath: str) -> Union[str, None]:
