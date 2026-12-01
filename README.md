@@ -66,6 +66,7 @@ Changes of this fork (Kapowarr with usenet support) compared to upstream Kapowar
 - **Unraid template** (`unraid/kapowarr-with-nzb.xml`), running as `99:100` with a single `/data` folder for comics and downloads so that imports are instant moves.
 - **Docker image build**: a GitHub Actions workflow publishes the image to `ghcr.io/dr1zak/kapowarr-with-nzb` on every push to `main` and for version tags.
 - A clear error when downloading a usenet release while no usenet client is set up.
+- **Failed downloads are replaced automatically**: when a usenet or torrent download fails, the release is blocklisted and Kapowarr searches for another release right away, instead of waiting for the next RSS sync.
 
 #### Changed
 
@@ -77,6 +78,7 @@ Changes of this fork (Kapowarr with usenet support) compared to upstream Kapowar
 - The library list is loaded with one query for all volumes instead of separate counts per volume.
 - Database writes no longer wait for the disk on every commit (`synchronous = NORMAL`, safe with the write-ahead log), and there's a new index on `volume_files.volume_id`.
 - Direct downloads send at most two progress updates per second, and the shown speed is averaged over that time.
+- The Docker image is only built and published when the tests pass.
 - **Library import is much lighter on ComicVine**: the data of all new volumes is fetched in bulk, instead of three API calls per volume. Importing 30 volumes takes 3 API calls instead of 60, so large imports no longer stop halfway at the ComicVine rate limit. If the limit is reached anyway, the log says how many volumes weren't imported.
 - **Library import runs in the background** as a task with progress, instead of inside one web request that could time out behind a reverse proxy.
 - Library import doesn't scan the folder of a new volume twice, and doesn't run the database clean-up for every volume.

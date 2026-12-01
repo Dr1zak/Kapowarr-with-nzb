@@ -136,6 +136,8 @@ class ExternalDownloadLoop(unittest.TestCase):
         handler = _handler(max_direct=1, max_external=0)
         download = MagicMock(spec=ExternalDownload)
         download.id = 1
+        download.volume_id = 5
+        download.issue_id = 50
         download.state = DownloadState.DOWNLOADING_STATE
         download.files = files
         download.sleep_event = Event()
@@ -155,10 +157,12 @@ class ExternalDownloadLoop(unittest.TestCase):
                 patch.object(download_queue, 'PostProcessor') as PP, \
                 patch.object(
                     download_queue, 'PostProcessorTorrentsComplete'
-                ) as PPC:
+                ) as PPC, \
+                patch('backend.features.tasks.TaskHandler') as TH:
             handler._DownloadHandler__run_external_download(download)
 
         self.assertNotIn(download, handler.queue)
+        self.tasks = [c.args[0] for c in TH.return_value.add.call_args_list]
         return download, PP, PPC
 
     def test_client_down_for_a_moment(self):
@@ -181,3 +185,18 @@ class ExternalDownloadLoop(unittest.TestCase):
         PP.return_value.failed.assert_called_once()
         download.remove_from_client.assert_not_called()
         self.assertEqual(download.state, DownloadState.FAILED_STATE)
+
+    def test_failed_release_searches_again(self):
+        from backend.features.tasks import AutoSearchIssue
+        download, _, PPC = self._run([DownloadState.FAILED_STATE], [__file__])
+        PPC.return_value.perm_failed.assert_called_once()
+        self.assertEqual(len(self.tasks), 1)
+        self.assertIsInstance(self.tasks[0], AutoSearchIssue)
+        self.assertEqual(
+            (self.tasks[0].volume_id, self.tasks[0].issue_id), (5, 50)
+        )
+
+    def test_setup_problem_does_not_search_again(self):
+        # Files not found is not the fault of the release
+        self._run([DownloadState.IMPORTING_STATE], ['/does/not/exist'])
+        self.assertEqual(self.tasks, [])

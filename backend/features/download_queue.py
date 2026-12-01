@@ -437,6 +437,7 @@ class DownloadHandler(metaclass=Singleton):
             if isinstance(e, DownloadLinkBroken):
                 # The release itself is broken, so blocklist it
                 PostProcessor(download).perm_failed()
+                self._search_again(download)
             else:
                 PostProcessor(download).failed()
             self.queue.remove(download)
@@ -496,6 +497,7 @@ class DownloadHandler(metaclass=Singleton):
             elif download.state == DownloadState.FAILED_STATE:
                 download.remove_from_client(delete_files=True)
                 pp.perm_failed()
+                self._search_again(download)
                 self.queue.remove(download)
                 break
 
@@ -546,6 +548,29 @@ class DownloadHandler(metaclass=Singleton):
         ws.emit(RemovedFromQueueEvent(download))
         # A slot became free for the next download
         self._process_queue()
+        return
+
+    @staticmethod
+    def _search_again(download: Download) -> None:
+        """Search for another release for what a failed download was for.
+        The failed release is blocklisted, so it won't be picked again.
+
+        Args:
+            download (Download): The failed download.
+        """
+        from backend.features.tasks import (AutoSearchIssue, AutoSearchVolume,
+                                            TaskHandler)
+
+        LOGGER.info(
+            'Searching for another release to replace failed download %s',
+            download.id
+        )
+        if download.issue_id is not None:
+            TaskHandler().add(
+                AutoSearchIssue(download.volume_id, download.issue_id)
+            )
+        else:
+            TaskHandler().add(AutoSearchVolume(download.volume_id))
         return
 
     # region Queue Management

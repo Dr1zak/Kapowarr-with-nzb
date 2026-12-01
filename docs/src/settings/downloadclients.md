@@ -22,6 +22,8 @@ By adding at least one usenet client, Kapowarr is able to download NZB files fou
 
 Kapowarr downloads the NZB file from the indexer itself and sends it to the client. Once the client has finished downloading, repairing and unpacking, Kapowarr imports the files from the folder that the client reports.
 
+When a usenet or torrent download fails (e.g. missing articles or a broken NZB), the release is added to the blocklist and Kapowarr automatically searches for another release of the issue.
+
 ### Category
 
 The category to add downloads to in the client. Leave empty to use `kapowarr`. A category with this name does not have to exist in the client, but creating one allows you to give Kapowarr downloads their own download folder.

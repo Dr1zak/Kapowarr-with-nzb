@@ -13,8 +13,31 @@ permissions:
   packages: write
 
 jobs:
+  test:
+    name: Run tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        name: Setup checkout
+
+      - uses: actions/setup-python@v5
+        name: Setup Python (same version as the image)
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+
+      - run: pip install -r requirements.txt
+        name: Install dependencies
+
+      - run: |
+          mkdir -p db
+          python -m unittest discover -s ./tests -p '*.py'
+        name: Run tests
+
   docker:
     name: Build and push image
+    # Never publish an image that fails the tests
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
