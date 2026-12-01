@@ -12,7 +12,8 @@ from backend.base.logging import LOGGER
 from backend.features.search_full import choose_downloads
 from backend.implementations.indexer_client_manager import IndexerClients
 from backend.implementations.matching import (check_search_result_match,
-                                              normalise_title)
+                                              normalise_title,
+                                              preferred_word_count)
 from backend.implementations.volumes import Volume
 from backend.internals.db import get_db
 from backend.internals.settings import Settings
@@ -111,6 +112,11 @@ def discover_downloads() -> Dict[int, List[SearchResultData]]:
             )
             if match_result["match"]:
                 matched_releases.append(release)
+
+        # Releases are picked in order, so try the preferred ones first
+        matched_releases.sort(
+            key=lambda r: -preferred_word_count(r['display_title'])
+        )
 
         full_matches[volume_id] = choose_downloads(
             matched_releases, volume.get_open_issues(), issue_data

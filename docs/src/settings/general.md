@@ -76,6 +76,21 @@ Kapowarr uses ComicVine as its metadata source. To fetch the metadata from Comic
 
 Multiple services are protected by CloudFlare. This means that if Kapowarr makes too many requests too quickly, CloudFlare will block Kapowarr. [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) is a software that can bypass this block. Kapowarr can use FlareSolverr to make requests without getting blocked. If Kapowarr experiences a CloudFlare block and it doesn't have FlareSolverr setup, it will log this. Enter the base URL of your FlareSolverr instance if you want Kapowarr to make use of it. Supply the base URL without the API prefix (`/v1`). Drop-in replacements like Byparr are also supported.
 
+## Connect
+
+### Notification Webhook
+
+A URL that Kapowarr sends a message to when a download is grabbed, imported or failed, and when a problem appears on the System > Status page (e.g. an indexer or download client that stops working). Discord webhooks (`https://discord.com/api/webhooks/...`) get a normal chat message. Any other URL gets a JSON body with `event`, `message` and `text` (so Slack-style webhooks work too). Leave empty to disable.
+
+### Comic Server
+
+Komga or Kavita. After Kapowarr imports new files, it asks the server to scan its libraries, so the new comics show up right away instead of at the next scheduled scan. Imports within 30 seconds of each other lead to one scan.
+
+- **URL**: the base URL of the server, e.g. `http://192.168.2.15:25600` (Komga) or `http://192.168.2.15:5000` (Kavita).
+- **API Key**: Komga: create one under your account > API Keys. Kavita: create an Auth Key in your user settings.
+
+Saving these settings triggers a scan, to test that the connection works. The server needs access to the same comic folders, of course.
+
 ## UI
 
 ### Theme

@@ -1,0 +1,77 @@
+/* Wanted and Calendar pages */
+.main-window {
+	padding: 1rem;
+}
+
+.table-container {
+	overflow-x: auto;
+}
+
+table {
+	width: 100%;
+	min-width: 33.3rem;
+	table-layout: fixed;
+
+	color: var(--text-color);
+}
+
+th, td {
+	padding: .5rem .9rem;
+	text-align: left;
+}
+
+.select-column {
+	width: 2.5rem;
+}
+
+.issue-column {
+	width: 5rem;
+}
+
+.date-column, .status-column {
+	width: 9rem;
+}
+
+.list-entry > * {
+	border-top: 1px solid var(--border-color);
+}
+
+.volume-link {
+	color: var(--text-color);
+}
+
+.date-row > th {
+	padding-top: 1.2rem;
+	font-weight: 700;
+}
+
+.status-downloaded {
+	color: var(--success-color);
+}
+
+.status-missing {
+	color: var(--error-color);
+}
+
+.status-unmonitored {
+	color: var(--dimmed-text-color);
+}
+
+#current-month {
+	min-width: 10rem;
+}
+
+/* Wanted tool bar */
+#title-filter {
+	width: 12rem;
+	border: none;
+}
+
+#title-filter::placeholder {
+	color: var(--nav-color);
+	opacity: .7;
+}
+
+#sort-button {
+	width: 9rem;
+}

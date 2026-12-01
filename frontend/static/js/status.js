@@ -54,6 +54,14 @@ const statusDescs = {
 	cf_challenge_with_no_fs: {
 		desc: 'CloudFlare challenge encountered and FlareSolverr is not set up',
 		subTypeLabels: {}
+	},
+	indexer_not_working: {
+		desc: 'Indexer not working (see Settings > Indexers for the reason)',
+		subTypeLabels: {}
+	},
+	download_client_not_working: {
+		desc: 'Download client not reachable',
+		subTypeLabels: {}
 	}
 }
 

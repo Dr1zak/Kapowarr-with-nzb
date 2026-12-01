@@ -15,6 +15,10 @@ function fillSettings(api_key) {
 		document.querySelector('#proxy-ignored-addresses-input').value = json.result.proxy_ignored_addresses.join(',');
 		document.querySelector('#cv-input').value = json.result.comicvine_api_key;
 		document.querySelector('#flaresolverr-input').value = json.result.flaresolverr_base_url;
+		document.querySelector('#webhook-input').value = json.result.notification_webhook_url;
+		document.querySelector('#media-server-input').value = json.result.media_server;
+		document.querySelector('#media-server-url-input').value = json.result.media_server_url;
+		document.querySelector('#media-server-key-input').value = json.result.media_server_api_key;
 		document.querySelector('#log-level-input').value = json.result.log_level;
 		document.querySelector('#db-backup-folder-input').value = json.result.db_backup_folder;
 		document.querySelector('#db-backup-count-input').value = json.result.db_backup_amount;
@@ -35,6 +39,8 @@ function saveSettings(api_key) {
 	document.querySelector('#proxy-password-input').classList.remove('error-input');
 	document.querySelector('#cv-input').classList.remove('error-input');
 	document.querySelector("#flaresolverr-input").classList.remove('error-input');
+	document.querySelector('#webhook-input').classList.remove('error-input');
+	document.querySelector('#media-server-url-input').classList.remove('error-input');
 	document.querySelector("#db-backup-folder-input").classList.remove("error-input");
 
 	let proxyIgnoredAddresses = document.querySelector('#proxy-ignored-addresses-input').value.split(',');
@@ -55,6 +61,10 @@ function saveSettings(api_key) {
 		'proxy_ignored_addresses': proxyIgnoredAddresses,
 		'comicvine_api_key': document.querySelector('#cv-input').value,
 		'flaresolverr_base_url': document.querySelector('#flaresolverr-input').value,
+		'notification_webhook_url': document.querySelector('#webhook-input').value,
+		'media_server': document.querySelector('#media-server-input').value,
+		'media_server_url': document.querySelector('#media-server-url-input').value,
+		'media_server_api_key': document.querySelector('#media-server-key-input').value,
 		'log_level': parseInt(document.querySelector('#log-level-input').value),
 		'db_backup_folder': document.querySelector("#db-backup-folder-input").value,
 		'db_backup_amount': parseInt(document.querySelector("#db-backup-count-input").value)
@@ -100,6 +110,18 @@ function saveSettings(api_key) {
 			&& json.result.key === "flaresolverr_base_url"
 		)
 			document.querySelector("#flaresolverr-input").classList.add('error-input');
+
+		else if (
+			json.error === "InvalidKeyValue"
+			&& json.result.key === "notification_webhook_url"
+		)
+			document.querySelector('#webhook-input').classList.add('error-input');
+
+		else if (
+			json.error === "InvalidKeyValue"
+			&& json.result.key === "media_server_url"
+		)
+			document.querySelector('#media-server-url-input').classList.add('error-input');
 
 		else if (
 			json.error === "FolderNotFound"

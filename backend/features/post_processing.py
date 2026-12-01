@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from os.path import basename, exists, isfile, join, splitext
+from os.path import basename, exists, getsize, isfile, join, splitext
 from time import time
 from typing import TYPE_CHECKING, Dict
+from zipfile import BadZipFile
 
 from backend.base.definitions import (BlocklistReason,
                                       DownloadState, FileConstants)
@@ -12,12 +13,14 @@ from backend.base.files import (copy_directory, delete_file_folder,
                                 rename_file, set_detected_extension)
 from backend.base.logging import LOGGER
 from backend.implementations.blocklist import add_to_blocklist
+from backend.implementations.comicinfo import build_comicinfo, write_comicinfo
+from backend.implementations.connect import notify, scan_media_server
 from backend.implementations.conversion import mass_convert
 from backend.implementations.converters import extract_files_from_folder
 from backend.implementations.file_matching import scan_files
 from backend.implementations.file_processing import mass_process_files
 from backend.implementations.naming import mass_rename
-from backend.implementations.volumes import Volume
+from backend.implementations.volumes import Issue, Volume
 from backend.internals.db import commit, get_db
 from backend.internals.db_models import FilesDB
 from backend.internals.settings import Settings
@@ -69,6 +72,11 @@ class PostProcessingContext:
                 'success': self.download.state != DownloadState.FAILED_STATE
             }
         )
+        title = self.download.web_title or self.download.title
+        if self.download.state == DownloadState.FAILED_STATE:
+            notify('failed', f'Download failed: {title}')
+        else:
+            notify('imported', f'Imported: {title}')
         return
 
     def add_file_to_database(self) -> None:
@@ -252,6 +260,49 @@ class PostProcessingContext:
         )
         return
 
+    def write_comicinfo(self) -> None:
+        "Write ComicInfo.xml into the downloaded CBZ files, if enabled"
+        if not Settings().sv.write_comicinfo:
+            return
+
+        cursor = get_db()
+        volume = Volume(self.download.volume_id).get_data()
+        for filepath in self.download.files:
+            if not filepath.lower().endswith('.cbz'):
+                continue
+
+            issue_ids = [r[0] for r in cursor.execute("""
+                SELECT if.issue_id
+                FROM issues_files if
+                INNER JOIN files f
+                ON if.file_id = f.id
+                WHERE f.filepath = ?;
+                """,
+                (filepath,)
+            )]
+            if len(issue_ids) != 1:
+                # Covers multiple issues (or none), so no single metadata
+                continue
+
+            try:
+                if write_comicinfo(filepath, build_comicinfo(
+                    volume, Issue(issue_ids[0]).get_data()
+                )):
+                    cursor.execute(
+                        "UPDATE files SET size = ? WHERE filepath = ?;",
+                        (getsize(filepath), filepath)
+                    )
+            except (OSError, BadZipFile):
+                LOGGER.exception(
+                    'Writing ComicInfo.xml to %s failed: ', filepath
+                )
+        return
+
+    def scan_media_server(self) -> None:
+        "Let the comic server (e.g. Komga) know there are new files"
+        scan_media_server()
+        return
+
     def set_file_properties(self) -> None:
         "Process the file to set ownership, permissions and file date"
         mass_process_files(
@@ -278,7 +329,9 @@ class PostProcessor:
         self.ctx.rename_with_proper_extension()
         self.ctx.add_file_to_database()
         self.ctx.convert_file()
+        self.ctx.write_comicinfo()
         self.ctx.set_file_properties()
+        self.ctx.scan_media_server()
         return
 
     def seeding(self) -> None:
@@ -322,7 +375,9 @@ class PostProcessorTorrentsComplete(PostProcessor):
         self.ctx.add_to_history()
         self.ctx.move_torrent_to_dest()
         self.ctx.convert_file()
+        self.ctx.write_comicinfo()
         self.ctx.set_file_properties()
+        self.ctx.scan_media_server()
         return
 
 
@@ -340,6 +395,8 @@ class PostProcessorTorrentsCopy(PostProcessor):
         self.ctx.add_to_history()
         self.ctx.copy_file_torrent()
         self.ctx.convert_file()
+        self.ctx.write_comicinfo()
         self.ctx.set_file_properties()
+        self.ctx.scan_media_server()
         self.download.files = self.ctx.original_files
         return

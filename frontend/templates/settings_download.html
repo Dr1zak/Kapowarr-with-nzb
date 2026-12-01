@@ -79,6 +79,39 @@
 					</tr>
 				</tbody>
 			</table>
+			<h2>Release Preferences</h2>
+			<table class="fold-table">
+				<tbody>
+					<tr>
+						<th><label for="min-release-size-input">Minimum Size</label></th>
+						<td>
+							<input type="number" id="min-release-size-input" min="0">
+							<p>Never download releases smaller than this amount of MB, e.g. to skip fake releases. Set to 0 for no minimum.</p>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="max-release-size-input">Maximum Size</label></th>
+						<td>
+							<input type="number" id="max-release-size-input" min="0">
+							<p>Never download releases larger than this amount of MB. Packs of many issues are larger than single issues, so keep this high. Set to 0 for no maximum.</p>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="rejected-words-input">Rejected Words</label></th>
+						<td>
+							<input type="text" id="rejected-words-input" placeholder="e.g. password, fake">
+							<p>Comma separated words. Releases with one of these words in their title are never downloaded.</p>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="preferred-words-input">Preferred Words</label></th>
+						<td>
+							<input type="text" id="preferred-words-input" placeholder="e.g. digital, cbz">
+							<p>Comma separated words. When multiple releases are equally good, the one with the most of these words in its title is downloaded.</p>
+						</td>
+					</tr>
+				</tbody>
+			</table>
 		</form>
 	</div>
 </main>

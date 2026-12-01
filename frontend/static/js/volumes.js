@@ -14,7 +14,8 @@ const library_els = {
 		filter: document.querySelector('#filter-button')
 	},
 	task_buttons: {
-		update_all: document.querySelector('#updateall-button')
+		update_all: document.querySelector('#updateall-button'),
+		search_all: document.querySelector('#searchall-button')
 	},
 	search: {
 		clear: document.querySelector('#clear-search'),
@@ -287,6 +288,11 @@ usingApiKey()
 			'cmd': 'update_all',
 			'allow_skipping': false
 		});
+
+	library_els.task_buttons.search_all.onclick = e => {
+		if (confirm('Search for all missing issues of monitored volumes? This can use a lot of the API calls of your indexers.'))
+			sendAPI('POST', '/wanted/search', api_key, {}, {});
+	};
 
 	library_els.view_options.sort.onchange = e => {
 		setLocalStorage({'lib_sorting': library_els.view_options.sort.value});

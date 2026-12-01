@@ -2,13 +2,15 @@ function fillSettings(api_key) {
 	fetchAPI('/settings', api_key)
 	.then(json => {
 		document.querySelector('#date-type-input').value = json.result.date_type;
+		document.querySelector('#write-comicinfo-input').checked = json.result.write_comicinfo;
 	});
 };
 
 function saveSettings(api_key) {
 	document.querySelector("#save-button p").innerText = 'Saving';
 	const data = {
-		'date_type': document.querySelector('#date-type-input').value
+		'date_type': document.querySelector('#date-type-input').value,
+		'write_comicinfo': document.querySelector('#write-comicinfo-input').checked
 	};
 	sendAPI('PUT', '/settings', api_key, {}, data)
 	.then(response => response.json())

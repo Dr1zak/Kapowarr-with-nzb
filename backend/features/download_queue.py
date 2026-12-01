@@ -23,7 +23,8 @@ from backend.base.definitions import (BlocklistReason, Constants, Download,
                                       DownloadService, DownloadState,
                                       DownloadType,
                                       EnqueuingDownloadFailureReason,
-                                      ExternalDownload, SeedingHandling)
+                                      ExternalDownload, SeedingHandling,
+                                      StatusType)
 from backend.base.files import create_folder, delete_file_folder
 from backend.base.helpers import CommaList, Singleton
 from backend.base.logging import LOGGER
@@ -34,12 +35,14 @@ from backend.implementations.blocklist import add_to_blocklist
 from backend.implementations.download_client_manager import DownloadClients
 from backend.implementations.download_prepper_manager import DownloadPreppers
 from backend.implementations.external_client_manager import ExternalClients
+from backend.implementations.connect import notify
 from backend.implementations.indexer_client_manager import IndexerClients
 from backend.implementations.volumes import Issue
 from backend.internals.db import get_db, iter_commit
 from backend.internals.server import (AddedToQueueEvent, QueueStatusEvent,
                                       RemovedFromQueueEvent, Server, WebSocket)
 from backend.internals.settings import Settings
+from backend.internals.status import StatusHandlers
 
 if TYPE_CHECKING:
     from threading import Thread
@@ -126,6 +129,10 @@ class DownloadHandler(metaclass=Singleton):
                         'web_sub_title': download.web_sub_title
                     }
                 ).lastrowid
+                notify(
+                    'grabbed',
+                    f'Grabbed: {download.web_title or download.title}'
+                )
 
             # Started by `_process_queue` once there's room
             target, name = (
@@ -429,9 +436,12 @@ class DownloadHandler(metaclass=Singleton):
             download.run()
 
         except Exception as e:
-            if not isinstance(
-                e, (DownloadLinkBroken, ClientNotWorking, CredentialInvalid)
-            ):
+            if isinstance(e, (ClientNotWorking, CredentialInvalid)):
+                StatusHandlers().report(
+                    StatusType.DOWNLOAD_CLIENT_NOT_WORKING,
+                    download.external_client.title
+                )
+            elif not isinstance(e, DownloadLinkBroken):
                 LOGGER.exception('Adding download to client failed: ')
             download.state = DownloadState.FAILED_STATE
             if isinstance(e, DownloadLinkBroken):
@@ -461,8 +471,16 @@ class DownloadHandler(metaclass=Singleton):
         while True:
             try:
                 download.update_status()
+                StatusHandlers().clear(
+                    StatusType.DOWNLOAD_CLIENT_NOT_WORKING,
+                    download.external_client.title
+                )
 
             except (ClientNotWorking, CredentialInvalid):
+                StatusHandlers().report(
+                    StatusType.DOWNLOAD_CLIENT_NOT_WORKING,
+                    download.external_client.title
+                )
                 # E.g. the client is restarting. Keep the download and retry,
                 # instead of losing track of it. Unless it's being stopped.
                 if download.state not in (

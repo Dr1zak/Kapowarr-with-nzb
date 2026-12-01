@@ -509,3 +509,47 @@ class StripApiKey(unittest.TestCase):
             strip_api_key('https://x/getnzb/abc.nzb?i=1&r=X'),
             'https://x/getnzb/abc.nzb?i=1'
         )
+
+
+class ReleasePreferences(unittest.TestCase):
+    def _check(self, title: str, size: int, **settings: Any) -> Any:
+        from backend.implementations import matching
+        sv = MagicMock(
+            min_release_size=0, max_release_size=0,
+            rejected_words=[], preferred_words=[]
+        )
+        for k, v in settings.items():
+            setattr(sv, k, v)
+        with patch.object(matching, 'Settings') as S:
+            S.return_value.sv = sv
+            return (
+                matching.check_release_preferences(
+                    {'display_title': title, 'size': size}  # type: ignore
+                ),
+                matching.preferred_word_count(title)
+            )
+
+    def test_size(self):
+        mb = 1024 * 1024
+        self.assertIsNotNone(self._check('A', 2 * mb, min_release_size=5)[0])
+        self.assertIsNone(self._check('A', 6 * mb, min_release_size=5)[0])
+        self.assertIsNotNone(self._check('A', 60 * mb, max_release_size=50)[0])
+        # Unknown size is never rejected
+        self.assertIsNone(self._check('A', -1, min_release_size=5)[0])
+
+    def test_words(self):
+        reason, _ = self._check(
+            'Batman 001 (2016) PASSWORD', 1, rejected_words=['password']
+        )
+        self.assertIn('password', reason)
+        # Whole words only: 'fake' doesn't reject 'Fakers'
+        self.assertIsNone(
+            self._check('The Fakers 001', 1, rejected_words=['fake'])[0]
+        )
+        self.assertEqual(
+            self._check(
+                'Batman 001 (2016) (Digital) (cbz)', 1,
+                preferred_words=['digital', 'cbz', 'webrip']
+            )[1],
+            2
+        )

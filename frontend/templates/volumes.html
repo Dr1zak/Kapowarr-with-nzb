@@ -69,6 +69,12 @@
 				"Update All"
 			) }}
 			{{ icon_button(
+				"searchall-button",
+				"Search for all missing issues of monitored volumes",
+				"search.svg",
+				"Search All Missing"
+			) }}
+			{{ icon_button(
 				"massedit-button",
 				"Start mass-editing the volumes",
 				"edit.svg",
@@ -80,6 +86,9 @@
 				<option value="">No Filter</option>
 				<option value="wanted">Wanted</option>
 				<option value="monitored">Monitored</option>
+				<option value="unmonitored">Unmonitored</option>
+				<option value="complete">Complete</option>
+				<option value="no_files">No Files</option>
 			</select>
 			<select id="view-button" aria-label="Change the view">
 				<option value="posters">Posters</option>
@@ -93,6 +102,8 @@
 				<option value="recently_released">Recently Released</option>
 				<option value="publisher">Publisher</option>
                 <option value="wanted">Wanted</option>
+				<option value="most_missing">Most Missing</option>
+				<option value="size">Size on Disk</option>
 			</select>
 		</div>
 	</section>

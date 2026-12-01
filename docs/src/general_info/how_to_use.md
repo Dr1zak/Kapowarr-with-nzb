@@ -101,3 +101,14 @@ The button 'Manual Search' will show you a list of search results for the volume
 When a download is added to the queue, you can see it on the Activity -> Queue page. When a download is complete, it will enter post-download processing (a.k.a. post-processing). Entirely depending on your configuration, the file could be renamed, converted to a different format and/or be extracted (if it's an archive file with issues inside). It will always be moved from the [download folder](../settings/download.md#download-folder) to its final destination inside the volume folder.
 
 When you view the volume after the download, you'll see that the issue now has a check mark on the right, indicating that it has been downloaded.
+
+## Wanted and Calendar
+
+Under Volumes, the **Wanted** page lists all monitored issues that are released but not downloaded, newest first. Select issues and click 'Search Selected', or search for all of them at once with 'Search All' (one search per volume, which uses a lot fewer indexer API calls than searching per issue).
+The same 'Search All Missing' button is on the Volumes page.
+
+The Wanted page can be sorted (newest first, oldest first or by volume title) and filtered on volume title. With a filter, 'Search All' only searches for the issues in the list. The Volumes page can also be sorted on the most missing issues or the size on disk, and filtered on unmonitored volumes, complete volumes (nothing missing) and volumes without files.
+
+The **Calendar** page shows the issues of your monitored volumes per release date, one month at a time, and whether they're downloaded, missing, upcoming or unmonitored.
+
+Problems with indexers and download clients (e.g. a wrong API key, or a client that can't be reached) are shown on the System > Status page.

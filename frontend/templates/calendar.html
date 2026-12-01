@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "base.html" import icon_button %}
+{% block title %}Calendar{% endblock %}
+{% block css %}
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/issue_lists.css') }}">
+{% endblock %}
+{% block js %}
+	<script src="{{ url_for('static', filename='js/calendar.js') }}" defer></script>
+{% endblock %}
+
+{% block pre_build_rows %}
+<tr class="date-row">
+	<th colspan="4"></th>
+</tr>
+<tr class="list-entry">
+	<td><a class="volume-link"></a></td>
+	<td class="issue-column"></td>
+	<td class="title-column"></td>
+	<td class="status-column"></td>
+</tr>
+{% endblock %}
+
+{% block main %}
+<main>
+	<section class="tool-bar-container" aria-label="Tool bar">
+		<div class="tool-bar">
+			{{ icon_button("refresh-button", "Refresh", "refresh.svg", "Refresh") }}
+		</div>
+	</section>
+	<div class="main-window">
+		<section class="page-turner" aria-label="Month">
+			<button id="previous-month" aria-label="Previous month"><<</button>
+			<button id="current-month" aria-label="Go to this month"></button>
+			<button id="next-month" aria-label="Next month">>></button>
+		</section>
+		<p id="calendar-empty" class="hidden">No issues of monitored volumes are released this month.</p>
+		<div class="table-container icon-text-color">
+			<table>
+				<thead>
+					<tr>
+						<th>Volume</th>
+						<th class="issue-column">Issue</th>
+						<th class="title-column">Title</th>
+						<th class="status-column">Status</th>
+					</tr>
+				</thead>
+				<tbody id="calendar-list"></tbody>
+			</table>
+		</div>
+	</div>
+</main>
+{% endblock main %}

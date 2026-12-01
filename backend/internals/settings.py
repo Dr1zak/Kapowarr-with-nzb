@@ -76,6 +76,13 @@ class PublicSettingsValues:
     api_key: str = ''
     flaresolverr_base_url: str = ''
 
+    notification_webhook_url: str = ''
+    "Webhook (e.g. Discord) to send notifications to. Empty is disabled."
+    media_server: str = ''
+    "Comic server to scan after imports: 'komga', 'kavita' or '' (none)"
+    media_server_url: str = ''
+    media_server_api_key: str = ''
+
     host: str = '0.0.0.0'
     port: int = 5656
     url_base: str = ''
@@ -127,10 +134,22 @@ class PublicSettingsValues:
     same time. The rest waits in the queue of Kapowarr. 0 is unlimited.
     """
     failing_download_timeout: int = 0
+
+    min_release_size: int = 0
+    "Minimum size of a release in MB. 0 is no minimum."
+    max_release_size: int = 0
+    "Maximum size of a release in MB. 0 is no maximum."
+    rejected_words: CommaList = field(default_factory=lambda: CommaList(''))
+    "Releases with one of these words in their title are never downloaded"
+    preferred_words: CommaList = field(default_factory=lambda: CommaList(''))
+    "Releases with more of these words in their title are preferred"
+
     seeding_handling: SeedingHandling = SeedingHandling.COPY
     delete_completed_downloads: bool = True
 
     date_type: DateType = DateType.COVER_DATE
+    write_comicinfo: bool = False
+    "Write ComicInfo.xml with the ComicVine data into downloaded CBZ files"
 
     def todict(self, to_public: bool = True) -> Dict[str, Any]:
         """Convert the dataclass to a dictionary.
@@ -500,6 +519,14 @@ class Settings(metaclass=Singleton):
         elif key == 'failing_download_timeout' and value < 0:
             raise InvalidKeyValue(key, value)
 
+        elif key in ('min_release_size', 'max_release_size') and value < 0:
+            raise InvalidKeyValue(key, value)
+
+        elif key in ('rejected_words', 'preferred_words'):
+            converted_value = CommaList(
+                w.strip().lower() for w in value if w.strip()
+            )
+
         elif key == 'volume_padding' and not 1 <= value <= 3:
             raise InvalidKeyValue(key, value)
 
@@ -557,6 +584,24 @@ class Settings(metaclass=Singleton):
                     raise InvalidKeyValue(key, value)
 
             converted_value = value
+
+        elif key == 'notification_webhook_url':
+            converted_value = value.strip()
+            if converted_value and not converted_value.startswith(
+                ('http://', 'https://')
+            ):
+                raise InvalidKeyValue(key, value)
+
+        elif key == 'media_server':
+            from backend.implementations.connect import MEDIA_SERVERS
+            if value and value not in MEDIA_SERVERS:
+                raise InvalidKeyValue(key, value)
+
+        elif key == 'media_server_url':
+            converted_value = normalise_base_url(value) if value else ''
+
+        elif key == 'media_server_api_key':
+            converted_value = value.strip()
 
         elif key == 'flaresolverr_base_url':
             from backend.implementations.flaresolverr import FlareSolverr
@@ -635,5 +680,27 @@ class Settings(metaclass=Singleton):
                     raise InvalidKeyValue(
                         'proxy_username', settings_after_update.proxy_username
                     )
+
+        current = self.get_settings()
+        if settings_after_update.media_server and any(
+            k in formatted_data and formatted_data[k] != getattr(current, k)
+            for k in (
+                'media_server', 'media_server_url', 'media_server_api_key'
+            )
+        ):
+            # Check that the comic server works with these values
+            from requests import RequestException
+
+            from backend.implementations.connect import scan_media_server_now
+            try:
+                scan_media_server_now(
+                    settings_after_update.media_server,
+                    settings_after_update.media_server_url,
+                    settings_after_update.media_server_api_key
+                )
+            except (RequestException, ValueError, KeyError):
+                raise InvalidKeyValue(
+                    'media_server_url', settings_after_update.media_server_url
+                )
 
         return

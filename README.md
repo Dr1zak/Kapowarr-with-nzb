@@ -66,6 +66,14 @@ Changes of this fork (Kapowarr with usenet support) compared to upstream Kapowar
 - **Unraid template** (`unraid/kapowarr-with-nzb.xml`), running as `99:100` with a single `/data` folder for comics and downloads so that imports are instant moves.
 - **Docker image build**: a GitHub Actions workflow publishes the image to `ghcr.io/dr1zak/kapowarr-with-nzb` on every push to `main` and for version tags.
 - A clear error when downloading a usenet release while no usenet client is set up.
+- **Wanted page** (Volumes > Wanted): all monitored issues that are released but missing, with 'Search Selected' and 'Search All'. The Volumes page also has a 'Search All Missing' button.
+- **More sorting and filtering**: the Volumes page can be sorted on most missing issues and size on disk, and filtered on unmonitored, complete and volumes without files. The Wanted page can be sorted on date or volume title and filtered on volume title.
+- **Calendar** (Volumes > Calendar): the issues of monitored volumes per release date, per month, with their status.
+- **Release preferences** (Settings > Download): minimum/maximum size, rejected words (e.g. `password`) and preferred words (e.g. `digital`) for picking releases.
+- **Health warnings**: indexers that fail and download clients that can't be reached are shown on System > Status.
+- **ComicInfo.xml** (Settings > Metadata): write the ComicVine data into downloaded CBZ files, so Komga, Kavita and comic readers show the right series, number, title, date, summary and publisher.
+- **Komga/Kavita scan** (Settings > General > Connect): ask the comic server to scan after an import, so new comics show up right away.
+- **Notifications** (Settings > General > Connect): a Discord or other webhook message when a download is grabbed, imported or failed, and when a problem appears on System > Status.
 - **Failed downloads are replaced automatically**: when a usenet or torrent download fails, the release is blocklisted and Kapowarr searches for another release right away, instead of waiting for the next RSS sync.
 
 #### Changed

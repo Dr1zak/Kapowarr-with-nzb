@@ -158,11 +158,13 @@ class ExternalDownloadLoop(unittest.TestCase):
                 patch.object(
                     download_queue, 'PostProcessorTorrentsComplete'
                 ) as PPC, \
-                patch('backend.features.tasks.TaskHandler') as TH:
+                patch('backend.features.tasks.TaskHandler') as TH, \
+                patch.object(download_queue, 'StatusHandlers') as SH:
             handler._DownloadHandler__run_external_download(download)
 
         self.assertNotIn(download, handler.queue)
         self.tasks = [c.args[0] for c in TH.return_value.add.call_args_list]
+        self.status_reports = SH.return_value.report.call_count
         return download, PP, PPC
 
     def test_client_down_for_a_moment(self):
@@ -175,6 +177,8 @@ class ExternalDownloadLoop(unittest.TestCase):
             [__file__]
         )
         PPC.return_value.success.assert_called_once()
+        # Shown on System > Status
+        self.assertEqual(self.status_reports, 1)
 
     def test_files_not_found(self):
         # Must not be removed from the client or reported as success

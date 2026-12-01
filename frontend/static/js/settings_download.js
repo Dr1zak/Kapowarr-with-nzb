@@ -7,6 +7,10 @@ function fillSettings(api_key) {
 		document.querySelector('#download-timeout-input').value = ((json.result.failing_download_timeout || 0) / 60) || '';
 		document.querySelector('#seeding-handling-input').value = json.result.seeding_handling;
 		document.querySelector('#delete-downloads-input').checked = json.result.delete_completed_downloads;
+		document.querySelector('#min-release-size-input').value = json.result.min_release_size;
+		document.querySelector('#max-release-size-input').value = json.result.max_release_size;
+		document.querySelector('#rejected-words-input').value = json.result.rejected_words.join(', ');
+		document.querySelector('#preferred-words-input').value = json.result.preferred_words.join(', ');
 	});
 };
 
@@ -19,7 +23,11 @@ function saveSettings(api_key) {
 		'concurrent_external_downloads': parseInt(document.querySelector('#concurrent-external-downloads-input').value || 0),
 		'failing_download_timeout': parseInt(document.querySelector('#download-timeout-input').value || 0) * 60,
 		'seeding_handling': document.querySelector('#seeding-handling-input').value,
-		'delete_completed_downloads': document.querySelector('#delete-downloads-input').checked
+		'delete_completed_downloads': document.querySelector('#delete-downloads-input').checked,
+		'min_release_size': parseInt(document.querySelector('#min-release-size-input').value || 0),
+		'max_release_size': parseInt(document.querySelector('#max-release-size-input').value || 0),
+		'rejected_words': document.querySelector('#rejected-words-input').value.split(','),
+		'preferred_words': document.querySelector('#preferred-words-input').value.split(',')
 	};
 	sendAPI('PUT', '/settings', api_key, {}, data)
 	.then(response => 

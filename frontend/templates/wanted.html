@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "base.html" import icon_button, page_turner %}
+{% block title %}Wanted{% endblock %}
+{% block css %}
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/issue_lists.css') }}">
+{% endblock %}
+{% block js %}
+	<script src="{{ url_for('static', filename='js/wanted.js') }}" defer></script>
+{% endblock %}
+
+{% block pre_build_rows %}
+<tr class="list-entry">
+	<td class="select-column"><input type="checkbox"></td>
+	<td><a class="volume-link"></a></td>
+	<td class="issue-column"></td>
+	<td class="title-column"></td>
+	<td class="date-column"></td>
+</tr>
+{% endblock %}
+
+{% block main %}
+<main>
+	<section class="tool-bar-container" aria-label="Tool bar">
+		<div class="tool-bar">
+			{{ icon_button("refresh-button", "Refresh the list", "refresh.svg", "Refresh") }}
+			{{ icon_button("search-selected-button", "Search for the selected issues", "search.svg", "Search Selected") }}
+			{{ icon_button("search-all-button", "Search for all missing issues in the list", "search.svg", "Search All") }}
+		</div>
+		<div class="tool-bar">
+			<input type="text" id="title-filter" placeholder="Filter on volume" aria-label="Only show issues of volumes with this in their title">
+			<select id="sort-button" aria-label="Sort the missing issues">
+				<option value="newest">Newest First</option>
+				<option value="oldest">Oldest First</option>
+				<option value="title">Volume Title</option>
+			</select>
+		</div>
+	</section>
+	<div class="main-window">
+		<p id="wanted-total"></p>
+		{{ page_turner() }}
+		<div class="table-container icon-text-color">
+			<table>
+				<thead>
+					<tr>
+						<th class="select-column"><input type="checkbox" id="select-all" title="Select all on this page"></th>
+						<th>Volume</th>
+						<th class="issue-column">Issue</th>
+						<th class="title-column">Title</th>
+						<th class="date-column">Release Date</th>
+					</tr>
+				</thead>
+				<tbody id="wanted-list"></tbody>
+			</table>
+		</div>
+	</div>
+</main>
+{% endblock main %}

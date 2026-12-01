@@ -288,6 +288,9 @@ class StatusType(BaseEnum):
 
     CF_CHALLENGE_WITH_NO_FS = "cf_challenge_with_no_fs"
 
+    INDEXER_NOT_WORKING = "indexer_not_working"
+    DOWNLOAD_CLIENT_NOT_WORKING = "download_client_not_working"
+
 
 class StartType(BaseEnum):
     "The reason for or cause of starting up"
@@ -431,6 +434,9 @@ class LibrarySorting(BaseEnum):
               "title, year, volume_number")
     RECENTLY_RELEASED = ("last_release_date DESC, "
                          "title, year, volume_number")
+    MOST_MISSING = ("issue_count_monitored - issues_downloaded_monitored "
+                    "DESC, title, year, volume_number")
+    SIZE = "IFNULL(total_size, 0) DESC, title, year, volume_number"
 
 
 class LibraryFilter(BaseEnum):
@@ -441,6 +447,9 @@ class LibraryFilter(BaseEnum):
 
     WANTED = "WHERE issues_downloaded_monitored < issue_count_monitored"
     MONITORED = "WHERE monitored = 1"
+    UNMONITORED = "WHERE monitored = 0"
+    COMPLETE = "WHERE issues_downloaded_monitored >= issue_count_monitored"
+    NO_FILES = "WHERE issues_downloaded = 0"
 
 
 class MonitorScheme(BaseEnum):

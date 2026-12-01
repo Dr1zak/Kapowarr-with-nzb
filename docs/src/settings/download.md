@@ -39,3 +39,19 @@ Make a copy of the downloaded files and post-process those (moving, renaming, co
 ### Delete Completed Downloads
 
 Whether external downloads should be deleted from their client once they have completed. Otherwise leave them in the queue of the external download client as 'completed'.
+
+## Release Preferences
+
+These apply to all searches (automatic, manual and RSS sync). In a manual search, a release that is rejected shows the reason.
+
+### Minimum Size / Maximum Size
+
+Releases smaller or larger than this amount of MB are never downloaded. A minimum of a few MB skips most fake releases. Keep the maximum high, as packs of many issues are a lot larger than a single issue. Set to `0` to disable. Releases of which the size is unknown are never rejected because of their size.
+
+### Rejected Words
+
+Comma separated words. A release with one of these words in its title is never downloaded, e.g. `password` to skip password protected usenet releases. Only whole words count: `fake` doesn't reject `The Fakers`.
+
+### Preferred Words
+
+Comma separated words. When multiple releases are equally good for an issue, the one with the most of these words in its title is downloaded, e.g. `digital` or the name of your favourite release group.

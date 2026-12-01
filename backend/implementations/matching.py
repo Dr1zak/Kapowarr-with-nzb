@@ -9,13 +9,14 @@ from __future__ import annotations
 
 from itertools import chain
 from math import floor
-from re import compile
+from re import compile, escape
 from typing import TYPE_CHECKING, Dict, List, Mapping, Tuple, Union
 
 from backend.base.definitions import IssueData, SpecialVersion, VolumeMetadata
 from backend.base.file_extraction import special_version_regex
 from backend.base.helpers import force_range, fully_normalise_string
 from backend.implementations.blocklist import blocklist_contains
+from backend.internals.settings import Settings
 
 if TYPE_CHECKING:
     from backend.base.definitions import (FilenameData, SearchResultData,
@@ -405,6 +406,55 @@ def download_group_filter(
     return is_match
 
 
+def _contains_word(title: str, word: str) -> bool:
+    "Whether the (lowercase) word is in the title as a whole word"
+    return compile(
+        r'(?<![a-z0-9])' + escape(word) + r'(?![a-z0-9])'
+    ).search(title.lower()) is not None
+
+
+def preferred_word_count(title: str) -> int:
+    """The amount of preferred words (setting) in a release title.
+
+    Args:
+        title (str): The release title.
+
+    Returns:
+        int: The amount of preferred words in the title.
+    """
+    return sum(
+        _contains_word(title, word)
+        for word in Settings().sv.preferred_words
+    )
+
+
+def check_release_preferences(
+    result: SearchResultData
+) -> Union[str, None]:
+    """Check a release against the release preferences (size and rejected
+    words) in the settings.
+
+    Args:
+        result (SearchResultData): The search result.
+
+    Returns:
+        Union[str, None]: Why it's rejected, or `None` if it's allowed.
+    """
+    settings = Settings().sv
+    size_mb = result['size'] / (1024 * 1024)
+    if result['size'] > 0:
+        if settings.min_release_size and size_mb < settings.min_release_size:
+            return f'Smaller than {settings.min_release_size} MB'
+        if settings.max_release_size and size_mb > settings.max_release_size:
+            return f'Larger than {settings.max_release_size} MB'
+
+    for word in settings.rejected_words:
+        if _contains_word(result['display_title'], word):
+            return f"Contains rejected word '{word}'"
+
+    return None
+
+
 def check_search_result_match(
     result: SearchResultData,
     volume_data: VolumeData,
@@ -435,6 +485,10 @@ def check_search_result_match(
 
     if blocklist_contains(result['link']):
         return {'match': False, 'match_issue': 'Link is blocklisted'}
+
+    rejected_reason = check_release_preferences(result)
+    if rejected_reason:
+        return {'match': False, 'match_issue': rejected_reason}
 
     if result['annual'] != annual:
         return {'match': False, 'match_issue': 'Annual conflict'}

@@ -1022,6 +1022,115 @@ class Library:
 
         return volumes
 
+    WANTED_FILTER = """
+        FROM issues i
+        INNER JOIN volumes v
+        ON i.volume_id = v.id
+        WHERE v.monitored = 1
+            AND i.monitored = 1
+            AND (i.date IS NULL OR i.date <= DATE('now', 'localtime'))
+            AND NOT EXISTS (
+                SELECT 1 FROM issues_files f WHERE f.issue_id = i.id
+            )
+    """
+    "Monitored issues of monitored volumes that are released but missing"
+
+    WANTED_SORTING = {
+        'newest': "i.date IS NULL, i.date DESC, v.title, "
+                  "i.calculated_issue_number",
+        'oldest': "i.date IS NULL, i.date, v.title, i.calculated_issue_number",
+        'title': "v.title, v.year, i.calculated_issue_number"
+    }
+    "The ways to sort the missing issues"
+
+    @classmethod
+    def get_wanted(
+        cls,
+        offset: int = 0,
+        sort: str = 'newest',
+        title: str = ''
+    ) -> Dict[str, Any]:
+        """Get the missing issues (monitored, released and without file),
+        50 per page.
+
+        Args:
+            offset (int, optional): The page, starting at 0.
+                Defaults to 0.
+            sort (str, optional): A key of `WANTED_SORTING`.
+                Defaults to 'newest'.
+            title (str, optional): Only issues of volumes with this in their
+                title. Defaults to ''.
+
+        Returns:
+            Dict[str, Any]: The total amount of missing issues and the issues
+                of the page.
+        """
+        cursor = get_db()
+        title_filter = f"%{title}%"
+        total = cursor.execute(
+            "SELECT COUNT(*) " + cls.WANTED_FILTER + " AND v.title LIKE ?",
+            (title_filter,)
+        ).fetchone()[0]
+        issues = cursor.execute(f"""
+            SELECT
+                i.id, i.volume_id,
+                v.title AS volume_title, v.year AS volume_year,
+                i.issue_number, i.title, i.date
+            {cls.WANTED_FILTER}
+                AND v.title LIKE ?
+            ORDER BY {cls.WANTED_SORTING[sort]}
+            LIMIT 50 OFFSET ?;
+            """,
+            (title_filter, offset * 50)
+        ).fetchalldict()
+        return {'total': total, 'issues': issues}
+
+    @classmethod
+    def get_wanted_volume_ids(cls, title: str = '') -> List[int]:
+        """The IDs of the volumes that have missing issues.
+
+        Args:
+            title (str, optional): Only volumes with this in their title.
+                Defaults to ''.
+
+        Returns:
+            List[int]: The volume IDs.
+        """
+        return first_of_subarrays(get_db().execute(
+            "SELECT DISTINCT i.volume_id " + cls.WANTED_FILTER
+            + " AND v.title LIKE ?",
+            (f"%{title}%",)
+        ))
+
+    @staticmethod
+    def get_calendar(start: str, end: str) -> List[Dict[str, Any]]:
+        """Get the issues of monitored volumes released between two dates.
+
+        Args:
+            start (str): The first date (YYYY-MM-DD).
+            end (str): The last date (YYYY-MM-DD).
+
+        Returns:
+            List[Dict[str, Any]]: The issues, ordered by date.
+        """
+        return get_db().execute("""
+            SELECT
+                i.id, i.volume_id,
+                v.title AS volume_title, v.year AS volume_year,
+                i.issue_number, i.title, i.date, i.monitored,
+                EXISTS (
+                    SELECT 1 FROM issues_files f WHERE f.issue_id = i.id
+                ) AS downloaded
+            FROM issues i
+            INNER JOIN volumes v
+            ON i.volume_id = v.id
+            WHERE v.monitored = 1
+                AND i.date BETWEEN ? AND ?
+            ORDER BY i.date, v.title, i.calculated_issue_number;
+            """,
+            (start, end)
+        ).fetchalldict()
+
     @classmethod
     def get_stats(cls) -> Dict[str, int]:
         """Get library statistics.

@@ -17,11 +17,13 @@ from backend.base.custom_exceptions import (AddingIndexerForbidden,
 from backend.base.definitions import (BrokenClientReason, ClientTestResult,
                                       DownloadType, GCDownloadService,
                                       IndexerClient, IndexerClientData,
-                                      IndexerClientField, IndexerError)
+                                      IndexerClientField, IndexerError,
+                                      StatusType)
 from backend.base.files import list_files
 from backend.base.helpers import CommaList, normalise_base_url
 from backend.base.logging import LOGGER
 from backend.internals.db import get_db
+from backend.internals.status import StatusHandlers
 
 ICF = IndexerClientField
 
@@ -219,12 +221,16 @@ class BaseIndexerClient(IndexerClient):
                 "Indexer '%s' is not working: %s", self._title, value
             )
         INDEXER_ERRORS[self._id] = {'reason': value, 'time': round(time())}
+        StatusHandlers().report(StatusType.INDEXER_NOT_WORKING, self._title)
         return
 
     def _clear_error(self) -> None:
         "Mark the indexer as working again"
         if INDEXER_ERRORS.pop(self._id, None) is not None:
             LOGGER.info("Indexer '%s' is working again", self._title)
+            StatusHandlers().clear(
+                StatusType.INDEXER_NOT_WORKING, self._title
+            )
         return
 
     def update_indexer(self, data: Mapping[str, Any]) -> None:
@@ -234,6 +240,7 @@ class BaseIndexerClient(IndexerClient):
         # Raises exception on fail
         self.test(**filtered_data)
 
+        old_title = self._title
         get_db().execute("""
             UPDATE indexer_clients
             SET
@@ -259,6 +266,7 @@ class BaseIndexerClient(IndexerClient):
         self._categories = filtered_data.get(ICF.CATEGORIES.value)
         # Settings changed, so the old problem might not apply anymore
         INDEXER_ERRORS.pop(self._id, None)
+        StatusHandlers().clear(StatusType.INDEXER_NOT_WORKING, old_title)
         if (
             "gc_service_preference" in self.required_tokens
             and "gc_avoid_large_downloads" in self.required_tokens
@@ -275,6 +283,7 @@ class BaseIndexerClient(IndexerClient):
     def delete_indexer(self) -> None:
         LOGGER.info(f'Deleting indexer {self.id}')
         INDEXER_ERRORS.pop(self._id, None)
+        StatusHandlers().clear(StatusType.INDEXER_NOT_WORKING, self._title)
         get_db().execute(
             "DELETE FROM indexer_clients WHERE id = ?;",
             (self.id,)

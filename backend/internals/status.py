@@ -72,6 +72,11 @@ class StatusHandlers(metaclass=Singleton):
             )
         else:
             # New subtype: get expiry from handler's subtypes
+            from backend.implementations.connect import notify
+            notify('problem', 'Problem: {}{}'.format(
+                status_type.value.replace('_', ' ').capitalize(),
+                f' ({subtype})' if subtype else ''
+            ))
             expires_at = self._get_expires_at(handler, subtype, timestamp)
             get_db().execute("""
                 INSERT OR REPLACE INTO status(
@@ -530,3 +535,15 @@ class CFChallengeWithNoFSStatus(StatusHandler):
             "type": self.status_type.value,
             "display_subtypes": []
         }
+
+
+# Problems that last until the indexer/client works again. The subtype is
+# the title of the indexer/client.
+@StatusHandlers.register_handler(StatusType.INDEXER_NOT_WORKING)
+class IndexerNotWorkingStatus(RootFolderAlmostFullStatus):
+    pass
+
+
+@StatusHandlers.register_handler(StatusType.DOWNLOAD_CLIENT_NOT_WORKING)
+class DownloadClientNotWorkingStatus(RootFolderAlmostFullStatus):
+    pass

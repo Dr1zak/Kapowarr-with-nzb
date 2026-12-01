@@ -13,7 +13,8 @@ from backend.base.helpers import (check_overlapping_issues,
                                   extract_year_from_date, force_range)
 from backend.base.logging import LOGGER
 from backend.implementations.indexer_client_manager import IndexerClients
-from backend.implementations.matching import check_search_result_match
+from backend.implementations.matching import (check_search_result_match,
+                                              preferred_word_count)
 from backend.implementations.query_builder_manager import QueryBuilders
 from backend.implementations.search_action_planner import SearchActionPlanner
 from backend.implementations.volumes import Volume
@@ -189,6 +190,10 @@ class SearchCoordinator:
             elif isinstance(result['issue_number'], float):
                 rating.append(1)
                 rating.append(result["issue_number"])
+
+        # Prefer releases with preferred words, among releases that fit the
+        # issue(s) equally well (so after the issue number fitting)
+        rating.insert(4, -preferred_word_count(result['display_title']))
 
         return rating
 

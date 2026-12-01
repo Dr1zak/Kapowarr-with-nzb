@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from asyncio import run
-from datetime import datetime
+from datetime import date, datetime
 from io import BytesIO
 from os import remove
 from os.path import basename, splitext
@@ -28,7 +28,8 @@ from backend.features.download_queue import (DownloadHandler,
 from backend.features.library_import import propose_library_import
 from backend.features.mass_edit import MassEditorActionManager
 from backend.features.search_full import manual_search
-from backend.features.tasks import (ImportLibrary, TaskHandler,
+from backend.features.tasks import (AutoSearchIssue, AutoSearchVolume,
+                                    ImportLibrary, TaskHandler,
                                     delete_task_history,
                                     get_task_history)
 from backend.implementations.blocklist import (add_to_blocklist,
@@ -1063,6 +1064,67 @@ def api_volumes():
 def api_volumes_stats():
     result = Library.get_stats()
     return return_api(result)
+
+
+@api.route('/wanted', methods=['GET'])
+@error_handler
+@auth
+def api_wanted():
+    offset = extract_key(request, 'offset', False)
+    sort = request.values.get('sort') or 'newest'
+    if sort not in Library.WANTED_SORTING:
+        raise InvalidKeyValue('sort', sort)
+    title = request.values.get('title') or ''
+    return return_api(Library.get_wanted(offset, sort, title))
+
+
+@api.route('/wanted/search', methods=['POST'])
+@error_handler
+@auth
+def api_wanted_search():
+    "Search for the given missing issues, or for all missing issues"
+    data = request.get_json(silent=True) or {}
+    issue_ids = data.get('issue_ids')
+    task_handler = TaskHandler()
+
+    if issue_ids is None:
+        # Search per volume, which is a lot cheaper than per issue. Only the
+        # volumes that match the title filter, if given.
+        title = data.get('title') or ''
+        if not isinstance(title, str):
+            raise InvalidKeyValue('title', title)
+        volume_ids = Library.get_wanted_volume_ids(title)
+        for volume_id in volume_ids:
+            task_handler.add(AutoSearchVolume(volume_id))
+        return return_api({'tasks': len(volume_ids)}, code=201)
+
+    if (
+        not isinstance(issue_ids, list)
+        or not all(isinstance(i, int) for i in issue_ids)
+    ):
+        raise InvalidKeyValue('issue_ids', issue_ids)
+
+    # Raises IssueNotFound for invalid IDs, before anything is started
+    issues = [Library.get_issue(i) for i in issue_ids]
+    for issue in issues:
+        task_handler.add(AutoSearchIssue(issue.get_data().volume_id, issue.id))
+    return return_api({'tasks': len(issues)}, code=201)
+
+
+@api.route('/calendar', methods=['GET'])
+@error_handler
+@auth
+def api_calendar():
+    try:
+        start = date.fromisoformat(request.values.get('start', ''))
+        end = date.fromisoformat(request.values.get('end', ''))
+    except ValueError:
+        raise InvalidKeyValue('start/end', request.values.get('start'))
+
+    if not 0 <= (end - start).days <= 92:
+        raise InvalidKeyValue('end', end.isoformat())
+
+    return return_api(Library.get_calendar(start.isoformat(), end.isoformat()))
 
 
 @api.route('/volumes/<int:id>', methods=['GET', 'PUT', 'DELETE'])

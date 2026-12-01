@@ -146,6 +146,41 @@
 					</td>
 				</tr>
 			</table>
+			<h2>Connect</h2>
+			<table class="fold-table">
+				<tr>
+					<th><label for="webhook-input">Notification Webhook</label></th>
+					<td>
+						<input type="url" id="webhook-input" spellcheck="false">
+						<p>URL of a webhook to send notifications to when a download is grabbed, imported or failed, or when an indexer or download client stops working. Works with Discord webhooks, Slack-style webhooks and any URL that accepts JSON. Set empty to disable.</p>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="media-server-input">Comic Server</label></th>
+					<td>
+						<select id="media-server-input">
+							<option value="">None</option>
+							<option value="komga">Komga</option>
+							<option value="kavita">Kavita</option>
+						</select>
+						<p>Ask this server to scan its libraries after Kapowarr imports new files, so they show up right away.</p>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="media-server-url-input">Comic Server URL</label></th>
+					<td>
+						<input type="url" id="media-server-url-input" spellcheck="false">
+						<p>Base URL of the comic server, e.g. 'http://192.168.2.15:25600'.</p>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="media-server-key-input">Comic Server API Key</label></th>
+					<td>
+						<input type="text" id="media-server-key-input" spellcheck="false">
+						<p>Komga: create one under your account > API Keys. Kavita: create an Auth Key under your user settings. Saving triggers a scan to test the connection.</p>
+					</td>
+				</tr>
+			</table>
 			<h2>UI</h2>
 			<table class="fold-table">
 				<tr>
