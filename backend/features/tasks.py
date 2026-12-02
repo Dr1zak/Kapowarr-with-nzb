@@ -13,6 +13,7 @@ from backend.base.helpers import Singleton, get_schedules_next_run
 from backend.base.logging import LOGGER
 from backend.features.download_queue import DownloadHandler
 from backend.features.library_import import import_library
+from backend.features.prowlarr import sync_prowlarr
 from backend.features.search_discover import discover_downloads
 from backend.features.search_full import auto_search
 from backend.implementations.conversion import mass_convert
@@ -22,6 +23,7 @@ from backend.internals.db import get_db
 from backend.internals.db_backup_import import backup_database
 from backend.internals.server import (Server, TaskAddedEvent, TaskEndedEvent,
                                       TaskStatusEvent, WebSocket)
+from backend.internals.settings import Settings
 
 if TYPE_CHECKING:
     from threading import Timer
@@ -33,7 +35,8 @@ TASK_INTERVALS = {
     #   but per se after each other, put them in that order in the dict.
     'update_all': '0 * * * *', # every hour at minute 0
     'backup_db': '0 0 * * 1', # every Monday at 00:00
-    'rss_sync': '0,30 * * * *' # every half hour
+    'rss_sync': '0,30 * * * *', # every half hour
+    'prowlarr_sync': '15 */6 * * *' # every 6 hours (only if Prowlarr is set)
 }
 
 
@@ -903,6 +906,38 @@ class BackupDatabase(Task):
         WebSocket().emit(TaskStatusEvent(self.message))
 
         backup_database()
+        return
+
+
+@TaskHandler.register_task('prowlarr_sync')
+class ProwlarrSync(Task):
+    "Sync the indexers from Prowlarr, if Prowlarr is set up"
+
+    stop = False
+    message = ''
+    display_title = 'Prowlarr Sync'
+
+    @property
+    def volume_id(self) -> None:
+        return None
+
+    @property
+    def issue_id(self) -> None:
+        return None
+
+    def __init__(self) -> None:
+        return
+
+    def run(self) -> None:
+        if not Settings().sv.prowlarr_url:
+            return
+
+        self.message = 'Syncing indexers from Prowlarr'
+        WebSocket().emit(TaskStatusEvent(self.message))
+        try:
+            sync_prowlarr()
+        except InvalidKeyValue:
+            LOGGER.warning("Can't reach Prowlarr to sync the indexers")
         return
 
 

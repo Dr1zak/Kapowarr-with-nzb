@@ -8,6 +8,7 @@ from backend.base.custom_exceptions import IssueNotFound
 from backend.base.definitions import (DownloadClientIdentifier,
                                       DownloadService, DownloadState,
                                       DownloadType, ExternalDownloadClient)
+from backend.base.helpers import force_suffix
 from backend.base.logging import LOGGER
 from backend.implementations.download_client_manager import DownloadClients
 from backend.implementations.download_clients.Torrent import TorrentDownload
@@ -24,6 +25,9 @@ class UsenetDownload(TorrentDownload):
     A download of an NZB file using an external usenet client (e.g. NZBGet).
     Works like a torrent download, except for finding the name and the folder.
     """
+
+    client_download_type = DownloadType.USENET
+    "The type of client to send the download to"
 
     def __init__(
         self,
@@ -70,9 +74,9 @@ class UsenetDownload(TorrentDownload):
         if external_client:
             self._external_client = external_client
         else:
-            # Raises ExternalClientNotFound if there's no usenet client
+            # Raises ExternalClientNotFound if there's no client of the type
             self._external_client = ExternalClients.get_least_used_client(
-                DownloadType.USENET
+                self.client_download_type
             )
 
         try:
@@ -126,10 +130,21 @@ class UsenetDownload(TorrentDownload):
         self._size = status['size']
 
         if status.get('path'):
-            self._files = [RemoteMappings.remote_to_local(
-                self._external_client.id,
-                status['path']
-            )]
+            client_id = self._external_client.id
+            path = RemoteMappings.remote_to_local(client_id, status['path'])
+            if force_suffix(status['path']) == force_suffix(
+                RemoteMappings.local_to_remote(
+                    client_id, self._download_folder
+                )
+            ) or force_suffix(path) == force_suffix(self._download_folder):
+                # E.g. a torrent without its own folder. Never import (and
+                # so delete) the whole download folder.
+                LOGGER.error(
+                    "The files of '%s' are not in their own folder. Files "
+                    "will not be imported.", self.title
+                )
+            else:
+                self._files = [path]
 
         if self.state not in (
             DownloadState.CANCELED_STATE,

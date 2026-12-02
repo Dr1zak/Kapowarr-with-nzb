@@ -86,6 +86,11 @@ def ui_wanted():
     return render('wanted.html')
 
 
+@ui.route('/pull-list', methods=methods)
+def ui_pull_list():
+    return render('pull_list.html')
+
+
 @ui.route('/calendar', methods=methods)
 def ui_calendar():
     return render('calendar.html')

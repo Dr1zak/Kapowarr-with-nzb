@@ -27,6 +27,8 @@ from backend.features.download_queue import (DownloadHandler,
                                              get_download_history)
 from backend.features.library_import import propose_library_import
 from backend.features.mass_edit import MassEditorActionManager
+from backend.features.prowlarr import sync_prowlarr
+from backend.features.pull_list import get_pull_list
 from backend.features.search_full import manual_search
 from backend.features.tasks import (AutoSearchIssue, AutoSearchVolume,
                                     ImportLibrary, TaskHandler,
@@ -835,6 +837,19 @@ def api_indexers_options():
     return return_api(result)
 
 
+@api.route('/indexers/prowlarr', methods=['POST'])
+@error_handler
+@auth
+def api_indexers_prowlarr():
+    "Save the Prowlarr settings and sync the indexers from it"
+    data = request.get_json(silent=True) or {}
+    Settings().update({
+        'prowlarr_url': data.get('url') or '',
+        'prowlarr_api_key': data.get('api_key') or ''
+    }, from_public=True)
+    return return_api(sync_prowlarr())
+
+
 @api.route('/indexers/test', methods=['POST'])
 @error_handler
 @auth
@@ -1125,6 +1140,19 @@ def api_calendar():
         raise InvalidKeyValue('end', end.isoformat())
 
     return return_api(Library.get_calendar(start.isoformat(), end.isoformat()))
+
+
+@api.route('/pulllist', methods=['GET'])
+@error_handler
+@auth
+def api_pull_list():
+    try:
+        day = date.fromisoformat(
+            request.values.get('date') or date.today().isoformat()
+        )
+    except ValueError:
+        raise InvalidKeyValue('date', request.values.get('date'))
+    return return_api(get_pull_list(day))
 
 
 @api.route('/volumes/<int:id>', methods=['GET', 'PUT', 'DELETE'])

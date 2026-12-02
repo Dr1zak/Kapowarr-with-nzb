@@ -126,3 +126,8 @@ def _clean_title(title: str) -> str:
     for char in remove:
         title = title.replace(char, ' ')
     return ' '.join(title.split())
+
+
+@QueryBuilders.register_builder(DownloadType.TORRENT)
+class TorrentQueryBuilder(UsenetQueryBuilder):
+    "Torznab indexers search like Newznab indexers"

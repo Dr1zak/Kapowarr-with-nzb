@@ -685,6 +685,60 @@ class ComicVine:
 
             return issue_infos
 
+    async def fetch_releases(
+        self,
+        start: str,
+        end: str
+    ) -> List[Dict[str, Any]]:
+        """Get the issues that were released in stores between two dates.
+
+        Args:
+            start (str): The first date (YYYY-MM-DD).
+            end (str): The last date (YYYY-MM-DD).
+
+        Raises:
+            MetadataSourceRateLimitReached: The rate limit is reached.
+            InvalidKeyValue: The API key is not valid.
+
+        Returns:
+            List[Dict[str, Any]]: The issues.
+        """
+        params = {
+            'field_list': 'id,issue_number,name,store_date,volume',
+            'filter': f'store_date:{start}|{end}',
+            'sort': 'store_date:asc'
+        }
+        async with AsyncSession() as session:
+            first = await self.__call_api(session, '/issues', params)
+            results: List[Dict[str, Any]] = first['results']
+
+            # Max 100 per page. Fetch the other pages in cooled down batches.
+            async for offset_batch in self.__sleep_iter(batched(
+                range(100, first['number_of_total_results'], 100), 10
+            ), 10):
+                responses = await gather(*(
+                    self.__call_api(
+                        session, '/issues', {**params, 'offset': offset},
+                        {'results': []}
+                    )
+                    for offset in offset_batch
+                ))
+                for response in responses:
+                    results.extend(response['results'])
+
+        return [
+            {
+                'comicvine_id': int(r['id']),
+                'issue_number': (r['issue_number'] or '').strip(),
+                'title': normalise_string(r['name'] or '') or None,
+                'date': r['store_date'],
+                'volume_cv_id': int(r['volume']['id']),
+                'volume_title': normalise_string(r['volume']['name'] or '')
+            }
+            for r in results
+            if r.get('volume')
+        ]
+
     async def __search_volume(
         self, query: str
     ) -> List[Dict[str, Any]]:

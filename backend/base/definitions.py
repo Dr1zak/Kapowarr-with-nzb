@@ -639,6 +639,8 @@ class DownloadService(BaseEnum):
     "A torrent magnet link directly on the webpage"
     USENET = "Usenet"
     "An NZB file from a Newznab indexer"
+    TORRENT = "Torrent"
+    "A torrent from a Torznab indexer"
 
 
 class DownloadClientIdentifier(BaseEnum):
@@ -652,6 +654,7 @@ class DownloadClientIdentifier(BaseEnum):
     PIXELDRAIN = "pd"
     PIXELDRAIN_FOLDER = "pd_folder"
     TORRENT = "torrent"
+    TORZNAB = "torznab"
     USENET = "usenet"
     WETRANSFER = "wt"
 

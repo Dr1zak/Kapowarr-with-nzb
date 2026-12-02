@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from re import IGNORECASE, compile
-from typing import List, Union
+from typing import List, Type, Union
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from xml.etree.ElementTree import ParseError, fromstring
 
@@ -52,6 +52,9 @@ def strip_api_key(link: str) -> str:
 
 @DownloadPreppers.register_prepper(DownloadType.USENET, "Newznab")
 class NewznabPrepper(DownloadPrepper):
+    download_class: Type[UsenetDownload] = UsenetDownload
+    download_service = DownloadService.USENET
+
     @property
     def web_title(self) -> Union[str, None]:
         return self._web_title
@@ -150,11 +153,11 @@ class NewznabPrepper(DownloadPrepper):
         indexer_title = IndexerClients.get_client(self.indexer_id).title
 
         try:
-            download = UsenetDownload(
+            download = self.download_class(
                 download_link=self.link,
                 volume_id=self.volume_id,
                 covered_issues=info["issue_number"],
-                download_service=DownloadService.USENET,
+                download_service=self.download_service,
                 source_name=indexer_title,
                 # Shown in the history; don't store the API key there
                 web_link=strip_api_key(self.link),

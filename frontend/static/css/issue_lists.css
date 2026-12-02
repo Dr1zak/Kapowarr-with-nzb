@@ -75,3 +75,11 @@ th, td {
 #sort-button {
 	width: 9rem;
 }
+
+#show-button {
+	width: 10rem;
+}
+
+#current-week {
+	min-width: 12rem;
+}

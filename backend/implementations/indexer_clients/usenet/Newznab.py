@@ -187,7 +187,7 @@ def _parse_response(
 
     Returns:
         Tuple[List[Dict[str, Any]], Union[int, None], Union[int, None]]:
-            The items (title, link, size, pub_date),
+            The items (title, link, size, pub_date, seeders),
             the offset and the total amount of results (if supplied).
     """
     try:
@@ -229,7 +229,8 @@ def _parse_response(
             'title': None,
             'link': None,
             'size': -1,
-            'pub_date': None
+            'pub_date': None,
+            'seeders': None
         }
         for child in el:
             cname = _local_name(child)
@@ -255,9 +256,15 @@ def _parse_response(
                 if item['size'] == -1 and (child.get('length') or '').isdigit():
                     item['size'] = int(child.get('length') or -1)
 
-            elif cname == 'attr' and child.get('name') == 'size':
-                if (child.get('value') or '').isdigit():
-                    item['size'] = int(child.get('value') or -1)
+            elif cname == 'attr':
+                # Newznab and Torznab attributes
+                name, value = child.get('name'), child.get('value') or ''
+                if name == 'size' and value.isdigit():
+                    item['size'] = int(value)
+                elif name == 'seeders' and value.isdigit():
+                    item['seeders'] = int(value)
+                elif name == 'magneturl' and not item['link']:
+                    item['link'] = value
 
         if item['title'] and item['link']:
             items.append(item)

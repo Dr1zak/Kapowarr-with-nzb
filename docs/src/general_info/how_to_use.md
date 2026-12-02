@@ -111,4 +111,6 @@ The Wanted page can be sorted (newest first, oldest first or by volume title) an
 
 The **Calendar** page shows the issues of your monitored volumes per release date, one month at a time, and whether they're downloaded, missing, upcoming or unmonitored.
 
+The **Pull List** page shows all comics released in stores in a week (Monday to Sunday), according to ComicVine. Releases of volumes in your library link to the volume. For other volumes, 'Add' opens the Add Volume page for that volume. Show only #1 issues to find new series. The list of a week is remembered for 6 hours, to save ComicVine API calls; the first load of a week can take a moment.
+
 Problems with indexers and download clients (e.g. a wrong API key, or a client that can't be reached) are shown on the System > Status page.

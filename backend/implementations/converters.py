@@ -47,6 +47,10 @@ def extract_files_from_folder(
     Returns:
         List[str]: The filepaths of the files that were extracted.
     """
+    if isfile(source_folder):
+        # A torrent of a single file, so there's no folder to extract from
+        return [source_folder]
+
     folder_contents = list_files(
         source_folder,
         FileConstants.SCANNABLE_EXTENSIONS

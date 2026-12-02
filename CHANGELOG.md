@@ -17,6 +17,8 @@ upstream Kapowarr v1.3.2.
 - **Newznab categories**: optionally override which categories to search per indexer.
 - **Download client category and priority** for NZBGet and SABnzbd (default category: `kapowarr`).
 - **Indexer problems are shown** on the Indexers page: an indexer whose last search failed is marked with ⚠ and the reason (wrong API key, API limit reached, connection failed). The mark disappears when a search succeeds again.
+- **Torrent indexers** (Torznab): search torrent indexers (directly, or through Prowlarr or Jackett) and download with qBittorrent or Transmission. The `.torrent` file is uploaded to the client, so private trackers work. Releases without seeders are skipped.
+- **Prowlarr sync** (Settings > Indexers > Prowlarr): add all Prowlarr indexers that have comics (usenet and torrent) in one go, and keep them in sync every 6 hours.
 - **Concurrent usenet/torrent downloads** setting (Settings > Download): how many usenet/torrent downloads are sent to the download client at once. The rest waits in the queue of Kapowarr. `0` means unlimited (the default, and the previous behaviour).
 - **Concurrent direct downloads** can now be set to `0` for unlimited.
 - **Unraid template** (`unraid/kapowarr-with-nzb.xml`), running as `99:100` with a single `/data` folder for comics and downloads so that imports are instant moves.
@@ -25,6 +27,7 @@ upstream Kapowarr v1.3.2.
 - **Wanted page** (Volumes > Wanted): all monitored issues that are released but missing, with 'Search Selected' and 'Search All'. The Volumes page also has a 'Search All Missing' button.
 - **More sorting and filtering**: the Volumes page can be sorted on most missing issues and size on disk, and filtered on unmonitored, complete and volumes without files. The Wanted page can be sorted on date or volume title and filtered on volume title.
 - **Calendar** (Volumes > Calendar): the issues of monitored volumes per release date, per month, with their status.
+- **Weekly pull list** (Volumes > Pull List): the comics released this week (or any other week) according to ComicVine, which of them you follow, and one click to add a new series. Filter on #1 issues to find new series.
 - **Release preferences** (Settings > Download): minimum/maximum size, rejected words (e.g. `password`) and preferred words (e.g. `digital`) for picking releases.
 - **Health warnings**: indexers that fail and download clients that can't be reached are shown on System > Status.
 - **ComicInfo.xml** (Settings > Metadata): write the ComicVine data into downloaded CBZ files, so Komga, Kavita and comic readers show the right series, number, title, date, summary and publisher.
@@ -56,6 +59,8 @@ upstream Kapowarr v1.3.2.
 - A download could be started twice when multiple downloads finished at the same moment.
 - The test button when adding an indexer showed an error message even when the test succeeded.
 - Results were skipped on indexers that return fewer than 100 results per page.
+- Transmission: a torrent that was removed in Transmission made the status updates crash.
+- A torrent of a single file couldn't be imported.
 - **SABnzbd downloads were never imported** when the category set in Kapowarr (default `kapowarr`) didn't exist in SABnzbd.
 - **Usenet/torrent downloads got stuck** when the download client was unreachable for a moment (e.g. while its container updates). Kapowarr now retries, and a stuck download no longer blocks the queue.
 - **Downloads were reported as successful while nothing was imported** when Kapowarr can't access the folder of the download client (e.g. different Docker mounts). They are now marked as failed with a clear error in the log, and are left in the client.

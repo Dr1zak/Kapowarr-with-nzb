@@ -83,6 +83,10 @@ class PublicSettingsValues:
     media_server_url: str = ''
     media_server_api_key: str = ''
 
+    prowlarr_url: str = ''
+    "Prowlarr to sync indexers from. Empty is disabled."
+    prowlarr_api_key: str = ''
+
     host: str = '0.0.0.0'
     port: int = 5656
     url_base: str = ''
@@ -600,8 +604,11 @@ class Settings(metaclass=Singleton):
         elif key == 'media_server_url':
             converted_value = normalise_base_url(value) if value else ''
 
-        elif key == 'media_server_api_key':
+        elif key in ('media_server_api_key', 'prowlarr_api_key'):
             converted_value = value.strip()
+
+        elif key == 'prowlarr_url':
+            converted_value = normalise_base_url(value) if value else ''
 
         elif key == 'flaresolverr_base_url':
             from backend.implementations.flaresolverr import FlareSolverr

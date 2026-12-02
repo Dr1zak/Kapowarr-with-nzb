@@ -13,6 +13,8 @@ from backend.base.helpers import Session
 from backend.base.logging import LOGGER
 from backend.implementations.external_client_manager import (
     BaseExternalClient, ExternalClients, filename_magnet_link, synchronised)
+from backend.implementations.external_clients.torrent.common import \
+    fetch_torrent
 from backend.internals.settings import Settings
 
 
@@ -201,7 +203,9 @@ class qBittorrent(BaseExternalClient):
                 'size': torrent['total_size'],
                 'progress': round(torrent['progress'] * 100, 2),
                 'speed': torrent['dlspeed'],
-                'state': state
+                'state': state,
+                # The downloaded file/folder (qBittorrent v4.3.2+)
+                'path': torrent.get('content_path')
             }
 
         self.last_update = time()
@@ -221,11 +225,18 @@ class qBittorrent(BaseExternalClient):
                 download_name, download_link
             )
 
-        files = {
-            'urls': (None, download_link),
+        # A magnet link, or a link to a .torrent file (e.g. from an indexer)
+        torrent, t_hash, _ = fetch_torrent(download_link)
+        files: Dict[str, Any] = {
             'savepath': (None, target_folder),
             'category': (None, Constants.EXTERNAL_DOWNLOAD_TAG)
         }
+        if isinstance(torrent, bytes):
+            files['torrents'] = (
+                'download.torrent', torrent, 'application/x-bittorrent'
+            )
+        else:
+            files['urls'] = (None, torrent)
 
         try:
             self.ssn.post(
@@ -238,7 +249,6 @@ class qBittorrent(BaseExternalClient):
             LOGGER.exception("Can't connect to qBittorrent instance: ")
             raise ClientNotWorking(BrokenClientReason.CONNECTION_ERROR)
 
-        t_hash = download_link.split('urn:btih:')[1].split('&')[0].lower()
         self.statuses[t_hash] = None
         self.fail_timestamps[t_hash] = None
         self._update_statuses()

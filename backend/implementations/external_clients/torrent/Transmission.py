@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+from base64 import b64encode
+from os.path import join
 from random import randint
 from time import time
 from typing import Any, Dict, Union
@@ -15,6 +17,8 @@ from backend.base.helpers import Session
 from backend.base.logging import LOGGER
 from backend.implementations.external_client_manager import (
     BaseExternalClient, ExternalClients, filename_magnet_link, synchronised)
+from backend.implementations.external_clients.torrent.common import \
+    fetch_torrent
 from backend.internals.settings import Settings
 
 
@@ -163,7 +167,8 @@ class Transmission(BaseExternalClient):
     def _update_statuses(self) -> None:
         fields = [
             "hash_string", "total_size", "percent_done", "rate_download",
-            "status", "error", "error_string", "peers_getting_from_us"
+            "status", "error", "error_string", "peers_getting_from_us",
+            "download_dir", "name"
         ]
 
         torrents: Dict[str, Dict[str, Any]] = {
@@ -182,6 +187,7 @@ class Transmission(BaseExternalClient):
         for t_hash in self.statuses:
             if t_hash not in torrents:
                 self.statuses[t_hash] = None
+                continue
 
             torrent = torrents[t_hash]
 
@@ -224,7 +230,13 @@ class Transmission(BaseExternalClient):
                 'size': int(torrent.get('total_size', 0)),
                 'progress': round(torrent["percent_done"] * 100.0, 2),
                 'speed': dlspeed,
-                'state': state
+                'state': state,
+                # The downloaded file/folder
+                'path': (
+                    join(torrent['download_dir'], torrent['name'])
+                    if torrent.get('download_dir') and torrent.get('name')
+                    else None
+                )
             }
 
         self.last_update = time()
@@ -242,14 +254,21 @@ class Transmission(BaseExternalClient):
                 download_name, download_link
             )
 
+        # A magnet link, or a link to a .torrent file (e.g. from an indexer)
+        torrent, _, _ = fetch_torrent(download_link)
+        params: Dict[str, Any] = {
+            "paused": False,
+            "download_dir": target_folder
+        }
+        if isinstance(torrent, bytes):
+            params["metainfo"] = b64encode(torrent).decode()
+        else:
+            params["filename"] = torrent
+
         result = self.__api_request(
             self.ssn, self._base_url,
             method="torrent_add",
-            params={
-                "filename": download_link,
-                "paused": False,
-                "download_dir": target_folder
-            }
+            params=params
         ).json()["result"]
 
         added = result.get("torrent_added") or result.get("torrent_duplicate")

@@ -36,6 +36,23 @@ Most usenet indexers limit how many API calls (searches and NZB downloads) can b
 
 The RSS sync (checking for new releases) runs every 30 minutes and costs 1 to 5 API calls per indexer each time, so at least 48 calls per day. If your indexer allows fewer calls per day (common on free accounts), make the RSS sync run less often under System > Tasks > Scheduled, e.g. every 4 hours.
 
+## Torznab (Torrent)
+
+Torrent indexers that support the Torznab API, like Prowlarr, Jackett, and many torrent sites directly. They work the same as [Newznab](#newznab-usenet) indexers (URL, API key, automatic categories), and need a torrent client (qBittorrent or Transmission) under Download Clients. Releases without seeders are skipped.
+
+Kapowarr downloads the `.torrent` file itself and uploads it to the client, so private trackers work too. Links that lead to a magnet link are supported as well. After the download, Kapowarr imports the files from the folder that the client reports, just like with usenet.
+
+## Prowlarr
+
+Instead of adding indexers one by one, Kapowarr can take them from Prowlarr. Enter the URL of Prowlarr (e.g. `http://192.168.2.15:9696`) and its API key (Prowlarr: Settings > General > Security), and click 'Save and Sync Now'.
+
+- Every indexer that is enabled in Prowlarr and has a comics category (7030) is added, both usenet (as Newznab) and torrent (as Torznab). Their names end with '(Prowlarr)'.
+- Indexers without a comics category (e.g. ebook-only) are skipped, and listed after syncing.
+- The sync runs again every 6 hours (System > Tasks): new indexers in Prowlarr are added, and indexers that are removed or disabled in Prowlarr are removed from Kapowarr.
+- Searches go through Prowlarr, so its own settings (like proxies and FlareSolverr) are used.
+
+Prowlarr itself has no Kapowarr app to push indexers to, which is why Kapowarr pulls them instead.
+
 ### Problems
 
 When searching on an indexer fails (e.g. the API key is wrong, the API limit is reached or the indexer is down), the indexer is marked with ⚠ on this page. Open it to see what went wrong. The mark disappears once a search succeeds again.

@@ -108,6 +108,36 @@
 				<img src="{{url_base}}/static/img/cancel.svg" alt="">
 			</button>
 		</div>
+		<h2>Torrent</h2>
+		<div id="torrent-indexer-list" class="client-list">
+			<button id="add-torrent-indexer" class="add-button icon-text-color" title="Add torrent indexer">
+				<img src="{{url_base}}/static/img/cancel.svg" alt="">
+			</button>
+		</div>
+		<h2>Prowlarr</h2>
+		<table class="fold-table">
+			<tr>
+				<th><label for="prowlarr-url-input">Prowlarr URL</label></th>
+				<td>
+					<input type="url" id="prowlarr-url-input" placeholder="http://192.168.2.15:9696" spellcheck="false">
+					<p>Kapowarr adds every enabled indexer of Prowlarr that has comics (usenet and torrent), keeps them up to date every 6 hours, and removes the ones that are removed in Prowlarr. Synced indexers end with '(Prowlarr)'.</p>
+				</td>
+			</tr>
+			<tr>
+				<th><label for="prowlarr-key-input">Prowlarr API Key</label></th>
+				<td>
+					<input type="text" id="prowlarr-key-input" spellcheck="false">
+					<p>Found in Prowlarr under Settings > General > Security.</p>
+				</td>
+			</tr>
+			<tr>
+				<th></th>
+				<td>
+					<button id="prowlarr-sync-button" type="button">Save and Sync Now</button>
+					<p id="prowlarr-result"></p>
+				</td>
+			</tr>
+		</table>
 	</div>
 </main>
 {% endblock main %}

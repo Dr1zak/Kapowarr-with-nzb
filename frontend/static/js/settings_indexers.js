@@ -408,6 +408,7 @@ async function testAddIndexer(apiKey) {
 
 const typeToList = {
 	1: document.querySelector("#ddl-indexer-list"),
+	2: document.querySelector("#torrent-indexer-list"),
 	3: document.querySelector("#usenet-indexer-list")
 };
 
@@ -432,6 +433,34 @@ function loadIndexers(apiKey) {
 	});
 };
 
+function syncProwlarr(apiKey) {
+	const result = document.querySelector('#prowlarr-result');
+	const urlInput = document.querySelector('#prowlarr-url-input');
+	urlInput.classList.remove('error-input');
+	result.innerText = 'Syncing (testing every indexer can take a moment)...';
+	sendAPI('POST', '/indexers/prowlarr', apiKey, {}, {
+		url: urlInput.value,
+		api_key: document.querySelector('#prowlarr-key-input').value
+	})
+	.then(response => response.json())
+	.then(json => {
+		const r = json.result;
+		const parts = [
+			`Added ${r.added.length}, updated ${r.updated.length}, removed ${r.removed.length}.`
+		];
+		if (r.skipped.length)
+			parts.push(`Skipped (no comics category): ${r.skipped.join(', ')}.`);
+		if (r.failed.length)
+			parts.push(`Failed: ${r.failed.join(', ')}.`);
+		result.innerText = parts.join(' ');
+		loadIndexers(apiKey);
+	})
+	.catch(e => {
+		urlInput.classList.add('error-input');
+		result.innerText = "Can't connect to Prowlarr. Check the URL and API key.";
+	});
+};
+
 // code run on load
 
 usingApiKey()
@@ -444,6 +473,12 @@ usingApiKey()
 	Object.entries(typeToList).forEach(tl => {
 		tl[1].querySelector('button:first-child').onclick = e => loadIndexerOptionList(api_key, tl[0]);
 	})
+
+	fetchAPI('/settings', api_key).then(json => {
+		document.querySelector('#prowlarr-url-input').value = json.result.prowlarr_url;
+		document.querySelector('#prowlarr-key-input').value = json.result.prowlarr_api_key;
+	});
+	document.querySelector('#prowlarr-sync-button').onclick = e => syncProwlarr(api_key);
 });
 
 document.querySelector('#edit-indexer-form').action = 'javascript:saveEditIndexer()';
