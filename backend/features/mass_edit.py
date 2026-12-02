@@ -264,6 +264,21 @@ def mass_editor_monitoring_scheme(
     return
 
 
+@MassEditorActionManager.register_action('write_metadata')
+def mass_editor_write_metadata(
+    volume_ids: List[int],
+    identifier: str,
+    kwargs: Any
+) -> None:
+    # Rewriting archives takes a while, so do it in the background
+    from backend.features.tasks import TaskHandler, WriteMetadataVolume
+
+    task_handler = TaskHandler()
+    for volume_id in volume_ids:
+        task_handler.add(WriteMetadataVolume(volume_id))
+    return
+
+
 @MassEditorActionManager.register_action('file_date')
 def mass_editor_file_date(
     volume_ids: List[int],

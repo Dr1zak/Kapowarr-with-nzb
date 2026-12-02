@@ -132,6 +132,16 @@ This flows better for ARIA.
 .issue-number {
 	width: 3.5rem;
 }
+.issue-cover {
+	width: 3rem;
+}
+.issue-cover > img {
+	display: block;
+	width: 2.25rem;
+	height: 3.4rem;
+	object-fit: cover;
+	border-radius: 2px;
+}
 .issue-date {
 	width: 6.5rem;
 }
@@ -481,7 +491,7 @@ tbody .issue-title:hover {
 }
 
 @media (max-width: 440px) {
-	.volume-info > img {
+	.volume-info > img, .issue-cover {
 		display: none;
 	}
 }

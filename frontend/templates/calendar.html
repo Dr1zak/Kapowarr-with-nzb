@@ -10,13 +10,14 @@
 
 {% block pre_build_rows %}
 <tr class="date-row">
-	<th colspan="4"></th>
+	<th colspan="5"></th>
 </tr>
 <tr class="list-entry">
 	<td><a class="volume-link"></a></td>
 	<td class="issue-column"></td>
 	<td class="title-column"></td>
 	<td class="status-column"></td>
+	<td class="action-column"></td>
 </tr>
 {% endblock %}
 
@@ -42,6 +43,7 @@
 						<th class="issue-column">Issue</th>
 						<th class="title-column">Title</th>
 						<th class="status-column">Status</th>
+						<th class="action-column">Action</th>
 					</tr>
 				</thead>
 				<tbody id="calendar-list"></tbody>

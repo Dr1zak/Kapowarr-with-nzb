@@ -6,11 +6,14 @@ comic readers) into CBZ files, with the data from ComicVine.
 """
 
 from os import remove, replace
-from typing import Union
+from os.path import getsize
+from typing import Collection, List, Union
 from xml.etree.ElementTree import Element, SubElement, tostring
-from zipfile import ZIP_DEFLATED, ZipFile, is_zipfile
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, is_zipfile
 
 from backend.base.definitions import IssueData, VolumeData
+from backend.base.logging import LOGGER
+from backend.internals.db import get_db
 
 COMICINFO_NAME = "ComicInfo.xml"
 
@@ -95,3 +98,61 @@ def write_comicinfo(filepath: str, xml: bytes) -> bool:
         raise
 
     return True
+
+
+def tag_volume_files(
+    volume_id: int,
+    filepaths: Union[Collection[str], None] = None
+) -> List[str]:
+    """Write ComicInfo.xml into the CBZ files of a volume that each contain
+    one issue.
+
+    Args:
+        volume_id (int): The ID of the volume.
+        filepaths (Union[Collection[str], None], optional): Only these files.
+            Defaults to None (all files of the volume).
+
+    Returns:
+        List[str]: The files that were written to.
+    """
+    from backend.implementations.volumes import Issue, Volume
+
+    cursor = get_db()
+    file_issues = cursor.execute("""
+        SELECT f.filepath, MIN(if.issue_id), COUNT(*)
+        FROM files f
+        INNER JOIN issues_files if
+        ON f.id = if.file_id
+        INNER JOIN issues i
+        ON if.issue_id = i.id
+        WHERE i.volume_id = ?
+        GROUP BY f.id;
+        """,
+        (volume_id,)
+    ).fetchall()
+
+    volume = Volume(volume_id).get_data()
+    written: List[str] = []
+    for filepath, issue_id, issue_count in file_issues:
+        if (
+            issue_count != 1
+            # Covers multiple issues, so there's no single metadata
+            or not filepath.lower().endswith('.cbz')
+            or (filepaths is not None and filepath not in filepaths)
+        ):
+            continue
+
+        try:
+            if write_comicinfo(filepath, build_comicinfo(
+                volume, Issue(issue_id).get_data()
+            )):
+                cursor.execute(
+                    "UPDATE files SET size = ? WHERE filepath = ?;",
+                    (getsize(filepath), filepath)
+                )
+                written.append(filepath)
+
+        except (OSError, BadZipFile):
+            LOGGER.exception('Writing ComicInfo.xml to %s failed: ', filepath)
+
+    return written

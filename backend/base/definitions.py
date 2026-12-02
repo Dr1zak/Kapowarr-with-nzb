@@ -783,6 +783,7 @@ class IssueMetadata(TypedDict):
     title: Union[str, None]
     date: Union[str, None]
     description: str
+    cover_url: Union[str, None]
 
 
 class VolumeMetadata(TypedDict):
@@ -939,6 +940,8 @@ class IssueData:
     description: str
     monitored: bool
     files: List[FileData]
+    cover_url: Union[str, None] = None
+    "Link to a small cover image on ComicVine"
 
     def todict(self) -> Dict[str, Any]:
         return asdict(self)

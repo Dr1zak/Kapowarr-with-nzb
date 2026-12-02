@@ -24,6 +24,8 @@ function isFirstIssue(issueNumber) {
 	return parseFloat(issueNumber) === 1;
 };
 
+var apiKey = null;
+
 function showReleases() {
 	const show = PullEls.show.value;
 	const filter = PullEls.titleFilter.value.trim().toLowerCase();
@@ -45,8 +47,12 @@ function showReleases() {
 		const status = entry.querySelector('.status-column');
 		if (r.volume_id !== null) {
 			link.href = `${url_base}/volumes/${r.volume_id}`;
-			status.innerText = 'In library';
+			status.innerText = r.downloaded ? 'Downloaded' : 'In library';
 			status.classList.add('status-downloaded');
+			if (r.issue_id !== null && !r.downloaded)
+				entry.querySelector('.action-column').appendChild(
+					createSearchButton(apiKey, r.volume_id, r.issue_id)
+				);
 		} else {
 			link.href = `https://comicvine.gamespot.com/volume/4050-${r.volume_cv_id}/`;
 			link.target = '_blank';
@@ -88,6 +94,7 @@ function moveWeek(api_key, delta) {
 // code run on load
 usingApiKey()
 .then(api_key => {
+	apiKey = api_key;
 	fillPullList(api_key);
 	PullEls.buttons.refresh.onclick = e => fillPullList(api_key);
 	PullEls.buttons.previous.onclick = e => moveWeek(api_key, -1);

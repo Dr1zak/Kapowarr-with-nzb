@@ -1346,3 +1346,10 @@ def _migrate_add_volume_files_index() -> None:
     """)
 
     return
+
+
+@DatabaseMigrationHandler.register_handler(54)
+def _migrate_add_issue_cover_url() -> None:
+    get_db().execute("ALTER TABLE issues ADD COLUMN cover_url TEXT;")
+
+    return

@@ -33,6 +33,7 @@ const ViewEls = {
 	tool_bar: {
 		refresh: document.querySelector('#refresh-button'),
 		auto_search: document.querySelector('#autosearch-button'),
+		write_metadata: document.querySelector('#metadata-button'),
 		manual_search: document.querySelector('#manualsearch-button'),
 		rename: document.querySelector('#rename-button'),
 		convert: document.querySelector('#convert-button'),
@@ -140,6 +141,14 @@ function fillTable(issues, api_key) {
 		inst.monitored.dataset.id = obj.id;
 		inst.monitored.onclick = e => inst.toggleMonitored();
 		inst.setMonitorIcon();
+
+		// Cover (loaded from ComicVine, only when scrolled into view)
+		const cover = inst.entry.querySelector('.issue-cover img');
+		if (obj.cover_url) {
+			cover.src = obj.cover_url;
+			cover.alt = `Cover of issue ${obj.issue_number}`;
+		} else
+			cover.remove();
 
 		// Issue number
 		inst.issue_number.innerText = obj.issue_number;
@@ -965,6 +974,10 @@ usingApiKey()
 
 	ViewEls.tool_bar.refresh.onclick = e => refreshVolume(api_key);
 	ViewEls.tool_bar.auto_search.onclick = e => autosearchVolume(api_key);
+	ViewEls.tool_bar.write_metadata.onclick = e => sendAPI('POST', '/system/tasks', api_key, {}, {
+		cmd: 'write_metadata',
+		volume_id: volume_id
+	});
 	ViewEls.tool_bar.manual_search.onclick = e => showManualSearch(api_key);
 	ViewEls.tool_bar.rename.onclick = e => showRename(api_key);
 	ViewEls.tool_bar.convert.onclick = e => showConvert(api_key);

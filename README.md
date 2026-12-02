@@ -75,6 +75,9 @@ Changes of this fork (Kapowarr with usenet support) compared to upstream Kapowar
 - **Release preferences** (Settings > Download): minimum/maximum size, rejected words (e.g. `password`) and preferred words (e.g. `digital`) for picking releases.
 - **Health warnings**: indexers that fail and download clients that can't be reached are shown on System > Status.
 - **ComicInfo.xml** (Settings > Metadata): write the ComicVine data into downloaded CBZ files, so Komga, Kavita and comic readers show the right series, number, title, date, summary and publisher.
+- **Write Metadata for existing comics**: a button on the volume page and a Mass Edit action write ComicInfo.xml into the CBZ files you already have.
+- **Search buttons** on History (failed downloads), Calendar (missing issues) and Pull List (issues not yet downloaded).
+- **Issue covers** in the issue list of a volume, loaded from ComicVine only when visible.
 - **Komga/Kavita scan** (Settings > General > Connect): ask the comic server to scan after an import, so new comics show up right away.
 - **Notifications** (Settings > General > Connect): a Discord or other webhook message when a download is grabbed, imported or failed, and when a problem appears on System > Status.
 - **Failed downloads are replaced automatically**: when a usenet or torrent download fails, the release is blocklisted and Kapowarr searches for another release right away, instead of waiting for the next RSS sync.
@@ -116,7 +119,8 @@ Changes of this fork (Kapowarr with usenet support) compared to upstream Kapowar
 
 #### Upgrade notes
 
-- The database is migrated automatically on startup (to version 54).
+- The database is migrated automatically on startup (to version 55).
+- Issue covers of volumes that were added before appear after the next full refresh: click 'Update All' on the Volumes page once.
 - On Unraid, map the same host folder to `/data` in Kapowarr and in your download client (NZBGet, SABnzbd, qBittorrent), and add `/data/comics` as root folder in Kapowarr. See the Docker installation docs.
 - For NZBGet, keep the `AppendNzbDir` option enabled (the default). Kapowarr only imports from a folder that belongs to a single download.
 - After the first image build, set the package on GitHub (`kapowarr-with-nzb` under Packages) to public, so Unraid can pull it without logging in.

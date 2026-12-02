@@ -153,6 +153,7 @@ class ComicVine:
     ))
     issue_field_list = ','.join((
         'id',
+        'image',
         'issue_number',
         'name',
         'cover_date',
@@ -376,7 +377,8 @@ class ComicVine:
             'description': _clean_description(
                 issue_data['description'],
                 short=True
-            )
+            ),
+            'cover_url': (issue_data.get('image') or {}).get('thumb_url')
         }
 
         return result
@@ -733,7 +735,7 @@ class ComicVine:
                 'title': normalise_string(r['name'] or '') or None,
                 'date': r['store_date'],
                 'volume_cv_id': int(r['volume']['id']),
-                'volume_title': normalise_string(r['volume']['name'] or '')
+                'volume_title': normalise_string(r['volume'].get('name') or '')
             }
             for r in results
             if r.get('volume')

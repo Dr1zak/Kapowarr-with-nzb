@@ -15,6 +15,7 @@
 		<td class="issue-monitored">
 			<button data-monitored="" data-id="" title=""></button>
 		</td>
+		<td class="issue-cover"><img loading="lazy" alt=""></td>
 		<td class="issue-number"></td>
 		<td class="issue-title"></td>
 		<td class="issue-date"></td>
@@ -385,6 +386,12 @@
 					"Preview Convert"
 				) }}
 				{{ icon_button(
+					"metadata-button",
+					"Write ComicInfo.xml with the ComicVine data into the CBZ files of the volume",
+					"upload.svg",
+					"Write Metadata"
+				) }}
+				{{ icon_button(
 					"manage-button",
 					"Change the mapping of files to issues or the volume",
 					"manage_files.svg",
@@ -431,6 +438,7 @@
 					<thead>
 						<tr>
 							<th class="issue-monitored" aria-label="Monitored status"></th>
+							<th class="issue-cover" aria-label="Cover"></th>
 							<th class="issue-number" aria-label="Issue number">#</th>
 							<th class="issue-title">Title</th>
 							<th class="issue-date">Release Date</th>

@@ -61,12 +61,43 @@ def get_pull_list(day: date) -> Dict[str, Any]:
         tuple(cv_ids)
     )) if cv_ids else {}
 
+    # Issues of library volumes: whether they're downloaded
+    issue_cv_ids = tuple(
+        r['comicvine_id'] for r in releases if r['volume_cv_id'] in cv_to_id
+    )
+    cv_to_issue: Dict[int, Tuple[int, bool]] = {
+        cv_id: (issue_id, bool(downloaded))
+        for cv_id, issue_id, downloaded in get_db().execute(
+            f"""
+            SELECT
+                i.comicvine_id, i.id,
+                EXISTS (
+                    SELECT 1 FROM issues_files f WHERE f.issue_id = i.id
+                )
+            FROM issues i
+            WHERE i.comicvine_id IN ({','.join('?' * len(issue_cv_ids))});
+            """,
+            issue_cv_ids
+        )
+    } if issue_cv_ids else {}
+
     return {
         'start': start.isoformat(),
         'end': end.isoformat(),
         'releases': sorted(
             (
-                {**r, 'volume_id': cv_to_id.get(r['volume_cv_id'])}
+                {
+                    **r,
+                    'volume_id': cv_to_id.get(r['volume_cv_id']),
+                    'issue_id': (
+                        cv_to_issue[r['comicvine_id']][0]
+                        if r['comicvine_id'] in cv_to_issue else None
+                    ),
+                    'downloaded': (
+                        r['comicvine_id'] in cv_to_issue
+                        and cv_to_issue[r['comicvine_id']][1]
+                    )
+                }
                 for r in releases
             ),
             # Length first, so that issue 2 comes before issue 10

@@ -338,7 +338,7 @@ def api_tasks():
 
         kwargs = {}
         if TaskClass.action in (
-            'refresh_and_scan',
+            'refresh_and_scan', 'write_metadata',
             'auto_search', 'auto_search_issue',
             'mass_rename', 'mass_rename_issue',
             'mass_convert', 'mass_convert_issue'

@@ -55,6 +55,10 @@ function fillCalendar(api_key) {
 			const status = entry.querySelector('.status-column');
 			status.innerText = text;
 			status.classList.add(cls);
+			if (cls === 'status-missing')
+				entry.querySelector('.action-column').appendChild(
+					createSearchButton(api_key, issue.volume_id, issue.id)
+				);
 			CalEls.table.appendChild(entry);
 		});
 	});

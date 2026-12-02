@@ -409,3 +409,28 @@ setupTheme();
 
 document.querySelector('#toggle-nav').onclick = e =>
 	document.querySelector('#nav-bar').classList.toggle('show-nav');
+
+//
+// Search button
+//
+function createSearchButton(api_key, volume_id, issue_id=null) {
+	// A button that starts an automatic search for an issue (or volume)
+	const button = document.createElement('button');
+	button.type = 'button';
+	button.innerText = 'Search';
+	button.title = 'Search for this issue and download the best release';
+	button.classList.add('search-entry-button');
+	button.onclick = e => {
+		button.disabled = true;
+		button.innerText = 'Searching';
+		sendAPI('POST', '/system/tasks', api_key, {}, issue_id !== null
+			? {cmd: 'auto_search_issue', volume_id: volume_id, issue_id: issue_id}
+			: {cmd: 'auto_search', volume_id: volume_id}
+		)
+		.catch(e => {
+			button.disabled = false;
+			button.innerText = 'Search';
+		});
+	};
+	return button;
+};

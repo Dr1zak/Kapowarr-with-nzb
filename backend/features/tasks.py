@@ -16,7 +16,9 @@ from backend.features.library_import import import_library
 from backend.features.prowlarr import sync_prowlarr
 from backend.features.search_discover import discover_downloads
 from backend.features.search_full import auto_search
+from backend.implementations.comicinfo import tag_volume_files
 from backend.implementations.conversion import mass_convert
+from backend.implementations.file_processing import mass_process_files
 from backend.implementations.naming import mass_rename
 from backend.implementations.volumes import Volume, refresh_and_scan
 from backend.internals.db import get_db
@@ -694,6 +696,43 @@ class RefreshAndScanVolume(Task):
             # API key invalid
             pass
 
+        return
+
+
+@TaskHandler.register_task('write_metadata')
+class WriteMetadataVolume(Task):
+    "Write ComicInfo.xml into the CBZ files of a volume"
+
+    stop = False
+    message = ''
+    display_title = 'Write Metadata'
+
+    @property
+    def volume_id(self) -> int:
+        return self._volume_id
+
+    @property
+    def issue_id(self) -> None:
+        return None
+
+    def __init__(self, volume_id: int) -> None:
+        """Create the task.
+
+        Args:
+            volume_id (int): The ID of the volume.
+        """
+        self._volume_id = volume_id
+        return
+
+    def run(self) -> None:
+        volume_title = Volume(self._volume_id).vd.title
+        self.message = f'Writing metadata for {volume_title}'
+        WebSocket().emit(TaskStatusEvent(self.message))
+
+        written = tag_volume_files(self._volume_id)
+        if written:
+            # Writing changed the files, so set the date and permissions again
+            mass_process_files(self._volume_id, filepath_filter=written)
         return
 
 

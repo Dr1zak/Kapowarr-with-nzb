@@ -83,3 +83,11 @@ th, td {
 #current-week {
 	min-width: 12rem;
 }
+
+.action-column {
+	width: 7rem;
+}
+
+.search-entry-button {
+	padding: .2rem .6rem;
+}

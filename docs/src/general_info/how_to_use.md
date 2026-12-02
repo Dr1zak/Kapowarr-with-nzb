@@ -113,4 +113,8 @@ The **Calendar** page shows the issues of your monitored volumes per release dat
 
 The **Pull List** page shows all comics released in stores in a week (Monday to Sunday), according to ComicVine. Releases of volumes in your library link to the volume. For other volumes, 'Add' opens the Add Volume page for that volume. Show only #1 issues to find new series. The list of a week is remembered for 6 hours, to save ComicVine API calls; the first load of a week can take a moment.
 
+Failed downloads on the History page, missing issues on the Calendar and not yet downloaded issues on the Pull List have a 'Search' button, to search for that issue right away.
+
+The issue list of a volume shows the cover of each issue. Covers are fetched with the issue data, so for volumes that were added before, they appear after the next full refresh (click 'Update All' on the Volumes page once).
+
 Problems with indexers and download clients (e.g. a wrong API key, or a client that can't be reached) are shown on the System > Status page.

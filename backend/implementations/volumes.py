@@ -136,7 +136,7 @@ class Issue:
                 id, volume_id, comicvine_id,
                 issue_number, calculated_issue_number,
                 title, date, description,
-                monitored
+                monitored, cover_url
             FROM issues
             WHERE id = ?
             LIMIT 1;
@@ -438,7 +438,7 @@ class Volume:
                 id, volume_id, comicvine_id,
                 issue_number, calculated_issue_number,
                 title, date, description,
-                monitored
+                monitored, cover_url
             FROM issues
             WHERE volume_id = ?
             ORDER BY date, calculated_issue_number
@@ -1361,12 +1361,13 @@ class Library:
                     title,
                     date,
                     description,
-                    monitored
+                    monitored,
+                    cover_url
                 ) VALUES (
                     :volume_id, :comicvine_id,
                     :issue_number, :calculated_issue_number,
                     :title, :date, :description,
-                    :monitored
+                    :monitored, :cover_url
                 );
                 """,
                 (
@@ -1378,7 +1379,8 @@ class Library:
                         "title": i["title"],
                         "date": i["date"],
                         "description": i["description"],
-                        "monitored": True
+                        "monitored": True,
+                        "cover_url": i.get("cover_url")
                     }
                     for i in vd["issues"] or []
                 )
@@ -1662,10 +1664,11 @@ def refresh_and_scan(
             title,
             date,
             description,
-            monitored
+            monitored,
+            cover_url
         ) VALUES (
             :volume_id, :comicvine_id, :issue_number, :calculated_issue_number,
-            :title, :date, :description, :monitored
+            :title, :date, :description, :monitored, :cover_url
         )
         ON CONFLICT(comicvine_id) DO
         UPDATE
@@ -1674,7 +1677,8 @@ def refresh_and_scan(
             calculated_issue_number = :calculated_issue_number,
             title = :title,
             date = :date,
-            description = :description;
+            description = :description,
+            cover_url = :cover_url;
         """,
         ({
             "volume_id": cv_to_id_fetch[isd["volume_id"]][0],
@@ -1684,7 +1688,8 @@ def refresh_and_scan(
             "title": isd["title"],
             "date": isd["date"],
             "description": isd["description"],
-            "monitored": cv_to_id_fetch[isd["volume_id"]][0] in monitor_issues_volume_ids
+            "monitored": cv_to_id_fetch[isd["volume_id"]][0] in monitor_issues_volume_ids,
+            "cover_url": isd.get("cover_url")
         }
             for isd in issue_datas
         ))

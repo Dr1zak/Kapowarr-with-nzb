@@ -47,6 +47,12 @@ function fillHistory(api_key) {
 				entry.querySelector('td:nth-child(5)').innerText =
 					obj.success ? 'Success' : 'Failed';
 
+			if (obj.success === false && obj.volume_id !== null)
+				// Try another release
+				entry.querySelector('td:nth-child(6)').appendChild(
+					createSearchButton(api_key, obj.volume_id, obj.issue_id)
+				);
+
 			HistoryEls.table.appendChild(entry);
 		});
 	});
